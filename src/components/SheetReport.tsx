@@ -1,10 +1,20 @@
 'use client';
 import { Card, DataTable, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
-import { int } from './format';
+import { deltaPct, int, pct } from './format';
 import { fmtMetric } from './TikTokShop';
 
 type Fmt = 'vnd' | 'int' | 'pct' | 'dec' | 'sec' | 'hours';
-type Metric = { label: string; value: number; fmt: Fmt; note?: string };
+type Metric = { label: string; value: number; prev?: number | null; fmt: Fmt; note?: string };
+
+/** Chỉ số càng thấp càng tốt: đơn giá (CPC, CPM, CPV, chi phí / …), ACOS, phí, hủy. */
+export const lowerBetter = (label: string) => /^(cpc|cpm|cpv)|chi phí \/|acos|phí|hủy/i.test(label);
+
+function Delta({ m }: { m: Metric }) {
+  const d = m.prev == null ? null : deltaPct(m.value, m.prev);
+  if (d == null) return null;
+  const good = lowerBetter(m.label) ? d < 0 : d > 0;
+  return <small className={'delta ' + (good ? 'up' : 'down')} style={{ marginLeft: 6 }}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))}</small>;
+}
 
 const ICON: Record<Fmt, string> = { vnd: '₫', int: '#', pct: '%', dec: '×', sec: '◔', hours: '◔' };
 
@@ -15,13 +25,14 @@ export type SheetSource =
 
 export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crumbs: string[]; title: string }) {
   const f = useFilters();
-  const { data, loading, error } = useFetch<any>(`/api/report/sheet?src=${src}&from=${f.from}&to=${f.to}`);
+  const all = f.range === 'all';
+  const { data, loading, error } = useFetch<any>(`/api/report/sheet?src=${src}&from=${all ? '' : f.from}&to=${all ? '' : f.to}&cmp=${f.cmp || 'prev'}`);
   const meta = data?.meta;
   const cols = (data?.tableCols || []) as { key: string; label: string; fmt: Fmt }[];
   const tcols = cols.map((c) => ({ key: c.key, label: c.label, fmt: (v: number) => fmtMetric(v || 0, c.fmt) }));
 
   return (
-    <PageShell crumbs={crumbs} title={title} f={f} compare={false}>
+    <PageShell crumbs={crumbs} title={title} f={f}>
       <State loading={loading} error={error} />
       {meta?.error && <div className="state err">Không đọc được tab {meta.tab}: {meta.error}</div>}
       {data && !loading && !error && (
@@ -34,24 +45,11 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
             <div key={w} className="state warn" style={{ marginBottom: 12 }}>{w}</div>
           ))}
 
-          {data.totalRows === 0 && !meta.error && (
-            <Card title="Tab chưa có dữ liệu" sub="Báo cáo sẽ tự hiện khi tab có dòng dữ liệu">
-              <TrackedList list={data.tracked} />
-            </Card>
+          {data.prevRange && (
+            <p className="page-sub" style={{ margin: '0 0 10px' }}>So sánh với {data.prevRange.from} → {data.prevRange.to}.</p>
           )}
-
-          {data.totalRows > 0 && data.allZero && (
-            <Card
-              title={data.rows ? 'Mọi chỉ số đang bằng 0' : 'Không có dòng nào trong kỳ đang lọc'}
-              sub={data.rows ? `Tab có ${int(data.totalRows)} dòng nhưng tất cả cột số đều bằng 0 hoặc trống. Báo cáo không tự điền số.` : 'Đổi khoảng thời gian để xem dữ liệu'}
-            >
-              <TrackedList list={data.tracked} />
-            </Card>
-          )}
-
-          {!data.allZero && (
-            <>
-              <KpiGrid items={(data.kpis as Metric[]).map((m, i) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.note, hero: i === 0 }))} />
+          <>
+              <KpiGrid items={(data.kpis as Metric[]).map((m, i) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.note, hero: i === 0, cur: m.value, prev: m.prev, lowerBetter: lowerBetter(m.label) }))} />
               {data.groups?.length > 0 && (
                 <div className="grid2">
                   {data.groups.map((g: { title: string; items: Metric[] }) => (
@@ -60,7 +58,7 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
                         {g.items.map((m) => (
                           <li key={m.label}>
                             <b title={m.note || undefined}>{m.label}</b>
-                            <span>{fmtMetric(m.value, m.fmt)}</span>
+                            <span>{fmtMetric(m.value, m.fmt)}<Delta m={m} /></span>
                           </li>
                         ))}
                       </ul>
@@ -98,18 +96,9 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
                 </Card>
               )}
               <Insight>Tỉ lệ (CTR, CPC, ROAS, AOV, tỉ lệ hủy…) được tính lại từ tổng của kỳ, không cộng tỉ lệ từng dòng.</Insight>
-            </>
-          )}
+          </>
         </>
       )}
     </PageShell>
-  );
-}
-
-function TrackedList({ list }: { list: string[] }) {
-  return (
-    <p className="page-sub" style={{ margin: 0 }}>
-      Chỉ số theo dõi: {list.join(', ')}.
-    </p>
   );
 }

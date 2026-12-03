@@ -21,7 +21,7 @@ export function SalesOverview() {
   return (
     <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Tổng quan']} title="Tổng quan bán hàng" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !t?.total_orders} />
-      {data && t?.total_orders > 0 && (
+      {data && t && (
         <>
           <Insight>
             Tỉ lệ khách quay lại <b>{pct(t.repeat_rate)}</b> · tỉ lệ hủy <b>{pct(t.cancel_rate)}</b> · tỉ lệ hoàn <b>{pct(t.return_rate)}</b>.
@@ -116,13 +116,13 @@ export function Products() {
   return (
     <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Theo sản phẩm']} title="Bán hàng theo sản phẩm" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
-      {rows.length > 0 && (
+      {data && (
         <>
           <KpiGrid items={[
             { label: 'Doanh thu sản phẩm', icon: '₫', value: money(total), hero: true, cur: total, prev: prevTotal },
             { label: 'Số sản phẩm bán ra', icon: '▤', value: int(rows.length), cur: rows.length, prev: hasPrev ? all.filter((r) => r.prev?.revenue > 0).length : null },
             { label: 'Tổng số lượng', icon: '#', value: int(rows.reduce((s, r) => s + r.qty, 0)), cur: rows.reduce((s, r) => s + r.qty, 0), prev: prevQty },
-            { label: 'Sản phẩm bán chạy', icon: '★', value: rows[0].name, sub: `${money(rows[0].revenue)} · ${pct(total ? (rows[0].revenue / total) * 100 : 0)}` },
+            { label: 'Sản phẩm bán chạy', icon: '★', value: rows[0]?.name || '—', sub: rows[0] ? `${money(rows[0].revenue)} · ${pct(total ? (rows[0].revenue / total) * 100 : 0)}` : undefined },
           ]} />
           <div className="grid2">
             <Card title="Top 10 sản phẩm theo doanh thu" className="span2">
@@ -150,12 +150,12 @@ export function Provinces() {
   return (
     <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Theo tỉnh thành']} title="Bán hàng theo tỉnh thành" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
-      {rows.length > 0 && (
+      {data && (
         <>
           <KpiGrid items={[
             { label: 'Doanh thu', icon: '₫', value: money(total), hero: true, cur: total, prev: prevTotal },
             { label: 'Số tỉnh thành có đơn', icon: '⌖', value: int(rows.length), cur: rows.length, prev: hasPrev ? all.filter((r) => r.prev?.revenue > 0).length : null },
-            { label: 'Tỉnh dẫn đầu', icon: '★', value: rows[0].province, sub: `${money(rows[0].revenue)} · ${pct(total ? (rows[0].revenue / total) * 100 : 0)}` },
+            { label: 'Tỉnh dẫn đầu', icon: '★', value: rows[0]?.province || '—', sub: rows[0] ? `${money(rows[0].revenue)} · ${pct(total ? (rows[0].revenue / total) * 100 : 0)}` : undefined },
             { label: 'Tỉ lệ hoàn cao nhất', icon: '↩', value: [...rows].filter((r) => r.orders >= 10).sort((a, b) => b.return_rate - a.return_rate)[0]?.province || '–', sub: 'Tỉnh có từ 10 đơn' },
           ]} />
           <div className="grid2">
@@ -183,7 +183,7 @@ export function Customers() {
   return (
     <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Khách hàng']} title="Khách hàng" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !t?.customers} />
-      {data && t?.customers > 0 && (
+      {data && t && (
         <>
           <KpiGrid items={[
             { label: 'Khách hàng', icon: '☺', value: int(t.customers), hero: true, cur: t.customers, prev: p?.customers },
@@ -219,7 +219,7 @@ export function Growth() {
   return (
     <PageShell crumbs={['Báo cáo', 'Phân tích chi tiết', 'Tăng trưởng theo tháng']} title="Tăng trưởng theo tháng">
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
-      {rows.length > 0 && (
+      {data && (
         <>
           {last && (
             <Insight>

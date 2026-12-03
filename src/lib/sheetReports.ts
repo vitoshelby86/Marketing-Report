@@ -1,5 +1,6 @@
 import { toIsoDate, toNum } from './csv';
 import { PLATFORM_SOURCES, loadDataset } from './engine';
+import { comparePeriod } from './period';
 
 /**
  * Báo cáo dựng trực tiếp từ một tab của Google Sheet nền tảng (Facebook, YouTube, Shopee).
@@ -363,9 +364,9 @@ function resolver(sample: Row | undefined) {
     null;
 }
 
-export interface MetricOut { label: string; value: number; fmt: Fmt; note?: string }
+export interface MetricOut { label: string; value: number; prev: number | null; fmt: Fmt; note?: string }
 
-export async function buildSourceReport(q: { src: string; from?: string; to?: string; refresh?: boolean }) {
+export async function buildSourceReport(q: { src: string; from?: string; to?: string; cmp?: string; refresh?: boolean }) {
   const spec = SOURCE_SPECS[q.src];
   if (!spec) return { error: 'Nguồn không hợp lệ' };
   const ds = await loadDataset(null, null, null, q.refresh);
@@ -413,7 +414,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
   const firstOfOrder = new Set<Row>();
   if (idKey) {
     const seen = new Set<string>();
-    for (const { r } of rows) {
+    for (const { r } of withDate) {
       const id = String(r[idKey] || '').trim();
       if (!id || seen.has(id)) continue;
       seen.add(id);
@@ -451,13 +452,16 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
   };
 
   const tot = aggregate(rows);
+  const prevRange = isAll ? null : comparePeriod(q.from, q.to, q.cmp || 'prev');
+  const prevTot = prevRange ? aggregate(withDate.filter((x) => x.date && x.date >= prevRange.from && x.date <= prevRange.to)) : null;
   const metricsOut: (MetricOut & { group: string; kpi: boolean })[] = [
-    ...spec.metrics.map((m) => ({ label: m.label, value: tot.sums[m.col], fmt: m.fmt, group: m.group, kpi: !!m.kpi, note: m.note })),
-    ...(spec.derived || []).map((dv) => ({ label: dv.label, value: tot.derived[dv.label], fmt: dv.fmt, group: dv.group, kpi: !!dv.kpi })),
+    ...spec.metrics.map((m) => ({ label: m.label, value: tot.sums[m.col], prev: prevTot ? prevTot.sums[m.col] : null, fmt: m.fmt, group: m.group, kpi: !!m.kpi, note: m.note })),
+    ...(spec.derived || []).map((dv) => ({ label: dv.label, value: tot.derived[dv.label], prev: prevTot ? prevTot.derived[dv.label] : null, fmt: dv.fmt, group: dv.group, kpi: !!dv.kpi })),
   ];
   const allZero = metricsOut.every((m) => !m.value);
-  const shown = metricsOut.filter((m) => m.value !== 0);
-  const hiddenZero = allZero ? [] : metricsOut.filter((m) => m.value === 0).map((m) => m.label);
+  // Chưa có dữ liệu thì vẫn hiện đủ chỉ số với giá trị 0
+  const shown = allZero ? metricsOut : metricsOut.filter((m) => m.value !== 0 || (m.prev ?? 0) !== 0);
+  const hiddenZero = allZero ? [] : metricsOut.filter((m) => !shown.includes(m)).map((m) => m.label);
   const kpis = shown.filter((m) => m.kpi);
   const groupNames = Array.from(new Set(metricsOut.map((m) => m.group)));
   const groups = groupNames
@@ -511,6 +515,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     totalRows: all.length,
     rows: rows.length,
     allZero,
+    prevRange,
     tracked: metricsOut.map((m) => m.label),
     kpis,
     groups,

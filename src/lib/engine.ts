@@ -1928,9 +1928,6 @@ function aggVideos(rows: TikTokVideoRow[]): VideoAgg {
 export async function buildTikTokOrganicReport(q: { sheetId?: string | null; refresh?: boolean }) {
   const ds = await loadDataset(q.sheetId, null, null, q.refresh);
   const rows = ds.tiktokVideos;
-  if (!rows.length) {
-    return { empty: true, error: ds.tiktokError || null, range: ds.tiktokVideoRange };
-  }
   const totals = aggVideos(rows);
 
   const group = (keyOf: (r: TikTokVideoRow) => string) => {
@@ -1967,7 +1964,8 @@ export async function buildTikTokOrganicReport(q: { sheetId?: string | null; ref
   const withDiagnosisIssue = rows.filter((r) => r.diagnosis && !/không có vấn đề/i.test(r.diagnosis)).length;
 
   return {
-    empty: false,
+    empty: rows.length === 0,
+    error: ds.tiktokError || null,
     range: ds.tiktokVideoRange,
     totals,
     avgRates: {

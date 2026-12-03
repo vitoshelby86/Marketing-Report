@@ -1,4 +1,5 @@
 import { loadDataset } from './engine';
+import { comparePeriod } from './period';
 import { buildSourceReport } from './sheetReports';
 import { Metric, buildTikTokGmv, buildTikTokLive, buildTikTokOrders } from './tiktok';
 
@@ -7,7 +8,7 @@ import { Metric, buildTikTokGmv, buildTikTokLive, buildTikTokOrders } from './ti
  * Mọi số lấy thẳng từ tab của từng Sheet; chỉ số kênh không có cột tương ứng trả về null (hiện "—"), không ước lượng.
  */
 
-export interface ChannelQuery { from?: string; to?: string; refresh?: boolean }
+export interface ChannelQuery { from?: string; to?: string; refresh?: boolean; channel?: string; cmp?: string }
 
 export interface OrganicRow {
   channel: string;
@@ -74,8 +75,9 @@ async function collect(q: ChannelQuery) {
   return { fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spLive, spOrd, ttGmv, ttLive, ttOrd, videos, ds, T, D };
 }
 
-export async function buildChannelCompare(q: ChannelQuery) {
+async function compute(q: ChannelQuery) {
   const c = await collect(q);
+  const on = (ch: string) => !q.channel || q.channel === 'all' || q.channel === ch.toLowerCase();
   const { T, D } = c;
   const fbI = T(c.fbIns), fbO = T(c.fbOrd), ytI = T(c.ytIns), ytO = T(c.ytOrd), spL = T(c.spLive);
   const fbA = T(c.fbAds), ytA = T(c.ytAds), spA = T(c.spAds);
@@ -128,7 +130,7 @@ export async function buildChannelCompare(q: ChannelQuery) {
       href: '/shopee/live-video',
     },
   ];
-  const organic: OrganicRow[] = organicRaw.map((r) => ({
+  const organicAll: OrganicRow[] = organicRaw.map((r) => ({
     ...r,
     engagementRate: r.engagement != null && r.views ? (r.engagement / r.views) * 100 : null,
     revenuePer1kViews: r.revenue != null && r.views ? (r.revenue / r.views) * 1000 : null,
@@ -142,7 +144,7 @@ export async function buildChannelCompare(q: ChannelQuery) {
     { channel: 'TikTok', spend: ttCost, impressions: null, clicks: null, conversions: pick(c.ttGmv.kpis, 'Đơn hàng SKU'), revenue: ttRev, source: `Tab GMV (GMV Max): chi phí, doanh thu gộp, đơn SKU${fx !== 1 ? ` · quy đổi USD × ${fx.toLocaleString('vi-VN')}` : ''} · tab không có hiển thị / lượt nhấp`, href: '/tiktok/gmv-max' },
     { channel: 'Shopee', spend: spA['cost (vnd)'] || 0, impressions: spA['impressions'] || 0, clicks: spA['clicks'] || 0, conversions: spA['broad conversions'] || 0, revenue: spA['broad gmv (vnd)'] || 0, source: 'Shopee_Ads: chi phí, hiển thị, lượt nhấp, chuyển đổi rộng, GMV rộng', href: '/shopee/quang-cao' },
   ];
-  const paid: PaidRow[] = paidRaw.map((r) => ({
+  const paidAll: PaidRow[] = paidRaw.map((r) => ({
     ...r,
     ctr: r.impressions != null && r.clicks != null && r.impressions ? (r.clicks / r.impressions) * 100 : null,
     cpc: div(r.spend, r.clicks),
@@ -152,38 +154,38 @@ export async function buildChannelCompare(q: ChannelQuery) {
   }));
 
   // Doanh thu đơn của sàn (mọi nguồn: quảng cáo lẫn tự nhiên) để đối chiếu
-  const shop = [
+  const shopAll = [
     { channel: 'TikTok', orders: (c.ttOrd.daily as any[]).reduce((x, d) => x + (d.valid || 0), 0), revenue: pick(c.ttOrd.kpis, 'Tổng tiền khách trả'), source: 'TikTok Orders, đơn không hủy' },
     { channel: 'Shopee', orders: c.spOrd && 'count' in c.spOrd ? c.spOrd.count.orders : 0, revenue: T(c.spOrd)['tổng số tiền người mua thanh toán'] || 0, source: 'Shopee_Orders, người mua thanh toán' },
   ];
 
   // Theo ngày
   const acc: DayAcc = new Map();
-  for (const d of D(c.fbIns)) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['post impressions'] || 0);
-  for (const d of D(c.ytIns)) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0);
-  for (const d of D(c.spLive)) {
+  for (const d of on('Facebook') ? D(c.fbIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['post impressions'] || 0);
+  for (const d of on('YouTube') ? D(c.ytIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0);
+  for (const d of on('Shopee') ? D(c.spLive) : []) {
     addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0);
     addDay(acc, d.date, 'Doanh thu organic', d.sums?.['gmv (vnd)'] || 0);
   }
-  for (const d of D(c.fbOrd)) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0);
-  for (const d of D(c.ytOrd)) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0);
-  for (const d of c.ttLive.daily as any[]) {
+  for (const d of on('Facebook') ? D(c.fbOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0);
+  for (const d of on('YouTube') ? D(c.ytOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0);
+  for (const d of on('TikTok') ? (c.ttLive.daily as any[]) : []) {
     addDay(acc, d.date, 'Lượt xem organic', d.views || 0);
     addDay(acc, d.date, 'Doanh thu organic', d.gmv || 0);
   }
-  for (const d of D(c.fbAds)) {
+  for (const d of on('Facebook') ? D(c.fbAds) : []) {
     addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['amount spent (vnd)'] || 0);
     addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['purchase conversion value'] || 0);
   }
-  for (const d of D(c.ytAds)) {
+  for (const d of on('YouTube') ? D(c.ytAds) : []) {
     addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost'] || 0);
     addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['conv. value'] || 0);
   }
-  for (const d of D(c.spAds)) {
+  for (const d of on('Shopee') ? D(c.spAds) : []) {
     addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost (vnd)'] || 0);
     addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['broad gmv (vnd)'] || 0);
   }
-  for (const d of c.ttGmv.daily as any[]) {
+  for (const d of on('TikTok') ? (c.ttGmv.daily as any[]) : []) {
     addDay(acc, d.date, 'Chi phí quảng cáo', (d.cost || 0) * fx);
     addDay(acc, d.date, 'Doanh thu quảng cáo', (d.revenue || 0) * fx);
   }
@@ -191,6 +193,9 @@ export async function buildChannelCompare(q: ChannelQuery) {
     .sort()
     .map((date) => ({ date, 'Doanh thu organic': 0, 'Doanh thu quảng cáo': 0, 'Chi phí quảng cáo': 0, 'Lượt xem organic': 0, ...acc.get(date) }));
 
+  const organic = organicAll.filter((r) => on(r.channel));
+  const paid = paidAll.filter((r) => on(r.channel));
+  const shop = shopAll.filter((r) => on(r.channel));
   const sum = <T,>(rows: T[], k: keyof T) => rows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
   const totals = {
     organicRevenue: sum(organic, 'revenue'),
@@ -205,8 +210,24 @@ export async function buildChannelCompare(q: ChannelQuery) {
   };
 
   const notes: string[] = [];
-  if (c.ds.tiktokVideoRange) notes.push(`Số liệu video TikTok là cộng dồn của tab Organic (${c.ds.tiktokVideoRange.from} → ${c.ds.tiktokVideoRange.to}); bộ lọc ngày áp theo ngày đăng video.`);
-  notes.push('Doanh thu organic của TikTok và Shopee là GMV ghi nhận cho video / LIVE; doanh thu đơn của sàn (mọi nguồn) xem ở bảng đối chiếu.');
+  if (on('TikTok') && c.ds.tiktokVideoRange) notes.push(`Số liệu video TikTok là cộng dồn của tab Organic (${c.ds.tiktokVideoRange.from} → ${c.ds.tiktokVideoRange.to}); bộ lọc ngày áp theo ngày đăng video.`);
+  if (on('TikTok') || on('Shopee')) notes.push('Doanh thu organic của TikTok và Shopee là GMV ghi nhận cho video / LIVE; doanh thu đơn của sàn (mọi nguồn) xem ở bảng đối chiếu.');
 
   return { organic, paid, shop, daily, totals, fx, notes, tiktokError: c.ds.tiktokError || null };
+}
+
+export async function buildChannelCompare(q: ChannelQuery) {
+  const cur = await compute(q);
+  const pr = comparePeriod(q.from, q.to, q.cmp || 'prev');
+  if (!pr) return { ...cur, prevRange: null, prevTotals: null };
+  const prev = await compute({ ...q, from: pr.from, to: pr.to, refresh: false });
+  const withPrev = <R extends { channel: string }>(rows: R[], prevRows: R[]) => rows.map((r) => ({ ...r, prev: prevRows.find((p) => p.channel === r.channel) || null }));
+  return {
+    ...cur,
+    organic: withPrev(cur.organic, prev.organic),
+    paid: withPrev(cur.paid, prev.paid),
+    shop: withPrev(cur.shop, prev.shop),
+    prevRange: pr,
+    prevTotals: prev.totals,
+  };
 }

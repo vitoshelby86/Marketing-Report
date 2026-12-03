@@ -84,7 +84,7 @@ export function TikTokGmvPage() {
   return (
     <PageShell crumbs={['Paid Media', 'TikTok GMV Max']} title="Quảng cáo GMV Max" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
-      {data?.rows > 0 && (
+      {data && !data.error && (
         <>
           <Kpis items={data.kpis} />
           <Groups groups={data.groups} />
@@ -131,7 +131,7 @@ export function TikTokLivePage() {
   return (
     <PageShell crumbs={['Organic', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
-      {data?.rows > 0 && (
+      {data && !data.error && (
         <>
           <Kpis items={data.kpis} />
           <Groups groups={data.groups} />
@@ -179,7 +179,7 @@ export function TikTokOrdersPage() {
   return (
     <PageShell crumbs={['Organic', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
-      {data?.rows > 0 && (
+      {data && !data.error && (
         <>
           <Kpis items={data.kpis} />
           <Groups groups={data.groups} />
@@ -241,7 +241,7 @@ export function TikTokFinancePage() {
   return (
     <PageShell crumbs={['Organic', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
-      {data?.rows > 0 && (
+      {data && !data.error && (
         <>
           <Insight>
             Lọc theo ngày quyết toán. Số âm là khoản sàn trừ (phí, hoa hồng, hoàn tiền), số dương là khoản cộng cho người bán.

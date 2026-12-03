@@ -1,7 +1,7 @@
 'use client';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { PLATFORM_META, PlatformId, PlatformMeta, normalizePlatform } from './platformConfig';
+import { CHANNELS, ChannelId, PLATFORM_META, PlatformId, PlatformMeta, normalizeChannel, normalizePlatform } from './platformConfig';
 
 interface ReportContextValue {
   company: string;
@@ -10,6 +10,9 @@ interface ReportContextValue {
   platform: PlatformId;
   setPlatform: (p: PlatformId) => void;
   platformMeta: PlatformMeta;
+  channel: ChannelId;
+  channelLabel: string;
+  setChannel: (c: ChannelId) => void;
   dateSpan: string;
   minDate: string;
   maxDate: string;
@@ -28,6 +31,7 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const path = usePathname();
 
   const platform = normalizePlatform(sp.get('platform'));
+  const channel = normalizeChannel(sp.get('ch'));
   const urlCompany = sp.get('company') || '';
 
   const [companies, setCompanies] = useState<string[]>(['Tất cả']);
@@ -84,6 +88,13 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const company = urlCompany || companies[0] || 'Tất cả';
   const setCompany = (c: string) => setParam('company', c === 'Tất cả' ? '' : c);
   const setPlatform = (p: PlatformId) => setParam('platform', p);
+  const setChannel = (c: ChannelId) => {
+    const next = new URLSearchParams(sp.toString());
+    if (c === 'all') next.delete('ch');
+    else next.set('ch', c);
+    if (c === 'facebook' || c === 'youtube' || c === 'tiktok') next.set('platform', c);
+    router.replace(`${path}?${next.toString()}`, { scroll: false });
+  };
 
   const triggerRefresh = () => setRefreshNonce((n) => n + 1);
 
@@ -110,6 +121,9 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
         platform,
         setPlatform,
         platformMeta: PLATFORM_META[platform],
+        channel,
+        channelLabel: CHANNELS.find((c) => c.id === channel)?.label || 'Tất cả kênh',
+        setChannel,
         dateSpan,
         minDate,
         maxDate,

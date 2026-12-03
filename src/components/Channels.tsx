@@ -1,7 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
-import { dec, int, pct } from './format';
+import { dec, deltaPct, int, pct } from './format';
+import { useReportContext } from '@/lib/context';
+import { lowerBetter } from './SheetReport';
 
 const NA = '—';
 const vnd = (v: number | null) => (v == null ? NA : `${int(v)}₫`);
@@ -11,8 +13,31 @@ const times = (v: number | null) => (v == null ? NA : dec(v, 2));
 
 function useChannels() {
   const f = useFilters();
-  const res = useFetch<any>(`/api/report/channels?from=${f.from}&to=${f.to}`);
-  return { f, ...res };
+  const { channel, channelLabel } = useReportContext();
+  const all = f.range === 'all';
+  const res = useFetch<any>(`/api/report/channels?from=${all ? '' : f.from}&to=${all ? '' : f.to}&cmp=${f.cmp || 'prev'}&ch=${channel}`);
+  return { f, channel, channelLabel, ...res };
+}
+
+/** Giá trị kèm % thay đổi so với kỳ trước (lấy từ row.prev). */
+function withDelta(fmt: (v: number | null) => string, key: string, label: string) {
+  return (v: number | null, r: any) => {
+    const p = r.prev?.[key];
+    const d = v == null || p == null ? null : deltaPct(v, p);
+    if (d == null) return fmt(v);
+    const good = lowerBetter(label) ? d < 0 : d > 0;
+    return (
+      <>
+        {fmt(v)} <small className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '↑' : '↓'}{pct(Math.abs(d), 0)}</small>
+      </>
+    );
+  };
+}
+const col = (key: string, label: string, fmt: (v: number | null) => string, extra: any = {}) => ({ key, label, fmt: withDelta(fmt, key, label), ...extra });
+
+function PrevNote({ range }: { range?: { from: string; to: string } | null }) {
+  if (!range) return <p className="page-sub" style={{ margin: '0 0 10px' }}>Chọn một khoảng thời gian (7 ngày, tháng này…) để so sánh với kỳ trước.</p>;
+  return <p className="page-sub" style={{ margin: '0 0 10px' }}>So sánh với {range.from} → {range.to}.</p>;
 }
 
 const channelCol = { key: 'channel', label: 'Kênh', fmt: (v: string, r: any) => <Link href={r.href}>{v}</Link> };
@@ -48,30 +73,36 @@ const hasAny = (rows: any[], keys: string[]) => rows?.some((r) => keys.some((k) 
 // ---------- Tổng quan: Organic vs Paid ----------
 
 export function ChannelOverviewPage() {
-  const { f, data, loading, error } = useChannels();
+  const { f, channelLabel, data, loading, error } = useChannels();
   const t = data?.totals;
+  const pt = data?.prevTotals;
+  const k = (label: string, icon: string, cur: number, value: string, prev: number | null | undefined, extra: any = {}) => ({ label, icon, value, cur, prev: prev ?? null, lowerBetter: lowerBetter(label), ...extra });
+  const roas = (x: any) => (x?.paidSpend ? x.paidRevenue / x.paidSpend : null);
+  const share = (x: any) => (x && x.organicRevenue + x.paidRevenue ? (x.organicRevenue / (x.organicRevenue + x.paidRevenue)) * 100 : null);
   const merged = (data?.organic || []).map((o: any) => {
     const p = data.paid.find((x: any) => x.channel === o.channel) || {};
-    return { channel: o.channel, href: o.href, organicViews: o.views, organicRevenue: o.revenue, organicOrders: o.orders, paidSpend: p.spend, paidRevenue: p.revenue, paidConv: p.conversions, roas: p.roas, organicShare: (o.revenue || 0) + (p.revenue || 0) ? ((o.revenue || 0) / ((o.revenue || 0) + (p.revenue || 0))) * 100 : null };
+    const op = o.prev, pp = p.prev;
+    return { prev: op || pp ? { organicViews: op?.views, organicRevenue: op?.revenue, organicOrders: op?.orders, paidSpend: pp?.spend, paidRevenue: pp?.revenue, paidConv: pp?.conversions, roas: pp?.roas } : null, channel: o.channel, href: o.href, organicViews: o.views, organicRevenue: o.revenue, organicOrders: o.orders, paidSpend: p.spend, paidRevenue: p.revenue, paidConv: p.conversions, roas: p.roas, organicShare: (o.revenue || 0) + (p.revenue || 0) ? ((o.revenue || 0) / ((o.revenue || 0) + (p.revenue || 0))) * 100 : null };
   });
   return (
-    <PageShell crumbs={['Tổng quan']} title="Tổng quan Organic và Paid Media" f={f} compare={false}>
+    <PageShell crumbs={['Tổng quan']} title={`Tổng quan Organic và Paid Media · ${channelLabel}`} f={f}>
       <State loading={loading} error={error} />
       {t && (
         <>
           <Insight>
             So sánh doanh thu và hiệu quả giữa nội dung tự nhiên (Organic) và quảng cáo (Paid Media) trên Facebook, YouTube, TikTok và Shopee. Số liệu đọc trực tiếp từ Sheet của từng kênh.
           </Insight>
+          <PrevNote range={data.prevRange} />
           <KpiGrid
             items={[
-              { label: 'Doanh thu Organic', icon: '₫', value: vnd(t.organicRevenue), sub: `${int(t.organicOrders)} đơn`, hero: true },
-              { label: 'Doanh thu từ quảng cáo', icon: '₫', value: vnd(t.paidRevenue), sub: `${int(t.paidConversions)} chuyển đổi / đơn` },
-              { label: 'Chi phí quảng cáo', icon: '₫', value: vnd(t.paidSpend) },
-              { label: 'ROAS quảng cáo', icon: '×', value: t.paidSpend ? dec(t.paidRevenue / t.paidSpend, 2) : NA, sub: 'Doanh thu quảng cáo / chi phí' },
-              { label: 'Tỉ trọng doanh thu Organic', icon: '%', value: t.organicRevenue + t.paidRevenue ? pct((t.organicRevenue / (t.organicRevenue + t.paidRevenue)) * 100, 1) : NA, sub: 'Organic / (Organic + quảng cáo)' },
-              { label: 'Lượt xem Organic', icon: '#', value: int(t.organicViews), sub: `${int(t.organicEngagement)} tương tác` },
-              { label: 'Hiển thị quảng cáo', icon: '#', value: int(t.paidImpressions), sub: 'TikTok GMV Max không có cột hiển thị' },
-              { label: 'Doanh thu đơn sàn (mọi nguồn)', icon: '₫', value: vnd(t.shopRevenue), sub: 'TikTok + Shopee, để đối chiếu' },
+              k('Doanh thu Organic', '₫', t.organicRevenue, vnd(t.organicRevenue), pt?.organicRevenue, { sub: `${int(t.organicOrders)} đơn`, hero: true }),
+              k('Doanh thu từ quảng cáo', '₫', t.paidRevenue, vnd(t.paidRevenue), pt?.paidRevenue, { sub: `${int(t.paidConversions)} chuyển đổi / đơn` }),
+              k('Chi phí quảng cáo', '₫', t.paidSpend, vnd(t.paidSpend), pt?.paidSpend),
+              k('ROAS quảng cáo', '×', roas(t) ?? 0, roas(t) == null ? '0' : dec(roas(t)!, 2), roas(pt), { sub: 'Doanh thu quảng cáo / chi phí' }),
+              k('Tỉ trọng doanh thu Organic', '%', share(t) ?? 0, pct(share(t) ?? 0, 1), share(pt), { sub: 'Organic / (Organic + quảng cáo)' }),
+              k('Lượt xem Organic', '#', t.organicViews, int(t.organicViews), pt?.organicViews, { sub: `${int(t.organicEngagement)} tương tác` }),
+              k('Hiển thị quảng cáo', '#', t.paidImpressions, int(t.paidImpressions), pt?.paidImpressions),
+              k('Doanh thu đơn sàn (mọi nguồn)', '₫', t.shopRevenue, vnd(t.shopRevenue), pt?.shopRevenue, { sub: 'TikTok + Shopee, để đối chiếu' }),
             ]}
           />
           {data.daily.length > 1 && (
@@ -92,13 +123,13 @@ export function ChannelOverviewPage() {
               first={channelCol}
               rows={merged}
               cols={[
-                { key: 'organicViews', label: 'Lượt xem Organic', group: 'Organic', fmt: num },
-                { key: 'organicOrders', label: 'Đơn Organic', group: 'Organic', fmt: num },
-                { key: 'organicRevenue', label: 'Doanh thu Organic', group: 'Organic', fmt: vnd, best: 'max' },
-                { key: 'paidSpend', label: 'Chi phí', group: 'Paid Media', fmt: vnd },
-                { key: 'paidConv', label: 'Chuyển đổi', group: 'Paid Media', fmt: num },
-                { key: 'paidRevenue', label: 'Doanh thu', group: 'Paid Media', fmt: vnd, best: 'max' },
-                { key: 'roas', label: 'ROAS', group: 'Paid Media', fmt: times, best: 'max' },
+                col('organicViews', 'Lượt xem Organic', num, { group: 'Organic' }),
+                col('organicOrders', 'Đơn Organic', num, { group: 'Organic' }),
+                col('organicRevenue', 'Doanh thu Organic', vnd, { group: 'Organic', best: 'max' }),
+                col('paidSpend', 'Chi phí', vnd, { group: 'Paid Media' }),
+                col('paidConv', 'Chuyển đổi', num, { group: 'Paid Media' }),
+                col('paidRevenue', 'Doanh thu', vnd, { group: 'Paid Media', best: 'max' }),
+                col('roas', 'ROAS', times, { group: 'Paid Media', best: 'max' }),
                 { key: 'organicShare', label: 'Tỉ trọng Organic', fmt: rate },
               ]}
             />
@@ -108,8 +139,8 @@ export function ChannelOverviewPage() {
               first={{ key: 'channel', label: 'Sàn' }}
               rows={data.shop}
               cols={[
-                { key: 'orders', label: 'Số đơn', fmt: num },
-                { key: 'revenue', label: 'Doanh thu', fmt: vnd },
+                col('orders', 'Số đơn', num),
+                col('revenue', 'Doanh thu', vnd),
                 { key: 'source', label: 'Nguồn', align: 'left' },
               ]}
             />
@@ -125,26 +156,27 @@ export function ChannelOverviewPage() {
 // ---------- Organic: so sánh kênh ----------
 
 export function OrganicComparePage() {
-  const { f, data, loading, error } = useChannels();
+  const { f, channelLabel, data, loading, error } = useChannels();
   const rows = data?.organic || [];
   return (
-    <PageShell crumbs={['Organic', 'So sánh kênh']} title="So sánh kênh Organic" f={f} compare={false}>
+    <PageShell crumbs={['Organic', 'So sánh kênh']} title={`So sánh kênh Organic · ${channelLabel}`} f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
+          <PrevNote range={data.prevRange} />
           <Insight>Lượt xem, tương tác, người theo dõi mới và doanh thu từ nội dung tự nhiên của Facebook, YouTube, TikTok và Shopee. Ô "—" là kênh không có cột đó trong Sheet.</Insight>
           <Card title="Bảng so sánh kênh Organic">
             <DataTable
               first={channelCol}
               rows={rows}
               cols={[
-                { key: 'views', label: 'Lượt xem', fmt: num, best: 'max' },
-                { key: 'engagement', label: 'Tương tác', fmt: num, best: 'max' },
-                { key: 'engagementRate', label: 'Tỉ lệ tương tác', fmt: rate, best: 'max' },
-                { key: 'followers', label: 'Theo dõi mới', fmt: num, best: 'max' },
-                { key: 'orders', label: 'Đơn', fmt: num, best: 'max' },
-                { key: 'revenue', label: 'Doanh thu', fmt: vnd, best: 'max' },
-                { key: 'revenuePer1kViews', label: 'Doanh thu / 1.000 lượt xem', fmt: vnd, best: 'max' },
+                col('views', 'Lượt xem', num, { best: 'max' }),
+                col('engagement', 'Tương tác', num, { best: 'max' }),
+                col('engagementRate', 'Tỉ lệ tương tác', rate, { best: 'max' }),
+                col('followers', 'Theo dõi mới', num, { best: 'max' }),
+                col('orders', 'Đơn', num, { best: 'max' }),
+                col('revenue', 'Doanh thu', vnd, { best: 'max' }),
+                col('revenuePer1kViews', 'Doanh thu / 1.000 lượt xem', vnd, { best: 'max' }),
               ]}
             />
           </Card>
@@ -173,13 +205,14 @@ export function OrganicComparePage() {
 // ---------- Paid Media: so sánh kênh ----------
 
 export function PaidComparePage() {
-  const { f, data, loading, error } = useChannels();
+  const { f, channelLabel, data, loading, error } = useChannels();
   const rows = data?.paid || [];
   return (
-    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title="So sánh kênh Paid Media" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title={`So sánh kênh Paid Media · ${channelLabel}`} f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
+          <PrevNote range={data.prevRange} />
           <Insight>
             Chi phí, phân phối và hiệu quả quảng cáo của Facebook Ads, YouTube Ads, TikTok GMV Max và Shopee Ads. CTR, CPC, CPM, CPA và ROAS tính lại từ tổng của kỳ.
           </Insight>
@@ -188,16 +221,16 @@ export function PaidComparePage() {
               first={channelCol}
               rows={rows}
               cols={[
-                { key: 'spend', label: 'Chi phí', fmt: vnd },
-                { key: 'impressions', label: 'Hiển thị', fmt: num },
-                { key: 'clicks', label: 'Lượt nhấp', fmt: num },
-                { key: 'ctr', label: 'CTR', fmt: rate, best: 'max' },
-                { key: 'cpc', label: 'CPC', fmt: vnd, best: 'min' },
-                { key: 'cpm', label: 'CPM', fmt: vnd, best: 'min' },
-                { key: 'conversions', label: 'Chuyển đổi / đơn', fmt: num, best: 'max' },
-                { key: 'cpa', label: 'Chi phí / chuyển đổi', fmt: vnd, best: 'min' },
-                { key: 'revenue', label: 'Doanh thu', fmt: vnd, best: 'max' },
-                { key: 'roas', label: 'ROAS', fmt: times, best: 'max' },
+                col('spend', 'Chi phí', vnd),
+                col('impressions', 'Hiển thị', num),
+                col('clicks', 'Lượt nhấp', num),
+                col('ctr', 'CTR', rate, { best: 'max' }),
+                col('cpc', 'CPC', vnd, { best: 'min' }),
+                col('cpm', 'CPM', vnd, { best: 'min' }),
+                col('conversions', 'Chuyển đổi / đơn', num, { best: 'max' }),
+                col('cpa', 'Chi phí / chuyển đổi', vnd, { best: 'min' }),
+                col('revenue', 'Doanh thu', vnd, { best: 'max' }),
+                col('roas', 'ROAS', times, { best: 'max' }),
               ]}
             />
           </Card>

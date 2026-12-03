@@ -38,9 +38,9 @@ type NavGroup = {
 export default function Sidebar() {
   const path = usePathname();
   const sp = useSearchParams();
-  const { company, platformMeta, dateSpan, rowStats } = useReportContext();
+  const { company, platformMeta, channelLabel, dateSpan, rowStats } = useReportContext();
 
-  const preserved = ['company', 'platform', 'r', 'f', 't', 'cmp']
+  const preserved = ['company', 'platform', 'ch', 'r', 'f', 't', 'cmp']
     .filter((k) => sp.get(k))
     .map((k) => `${k}=${encodeURIComponent(sp.get(k)!)}`)
     .join('&');
@@ -114,7 +114,7 @@ export default function Sidebar() {
         </div>
         <div>
           <b>{company === 'Tất cả' ? 'TRÀ DƯỢC VIỆT NAM' : company}</b>
-          <span>Tinh hoa từ thiên nhiên · {platformMeta.shortName}</span>
+          <span>Tinh hoa từ thiên nhiên · {channelLabel}</span>
         </div>
       </div>
 

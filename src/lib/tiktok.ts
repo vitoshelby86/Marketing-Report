@@ -46,6 +46,8 @@ function parseDateTime(v: string): number | null {
 }
 
 function splitZero(items: Metric[], keep: string[] = []) {
+  // Chưa có dữ liệu: hiện đủ chỉ số với giá trị 0 thay vì ẩn hết
+  if (items.every((m) => m.value === 0)) return { shown: items, hidden: [] as string[] };
   const shown = items.filter((m) => m.value !== 0 || keep.includes(m.label));
   const hidden = items.filter((m) => m.value === 0 && !keep.includes(m.label)).map((m) => m.label);
   return { shown, hidden };

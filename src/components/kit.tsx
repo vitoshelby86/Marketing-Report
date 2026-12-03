@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { PALETTE, addDays, deltaPct, dmy, dmyFull, int, money, pct, todayVN } from './format';
 import { useReportContext } from '@/lib/context';
-import { PLATFORM_META, PlatformId } from '@/lib/platformConfig';
+import { CHANNELS } from '@/lib/platformConfig';
 
 /* ---------------- Bộ lọc ---------------- */
 export type Filters = { from: string; to: string; cmp: '' | 'prev' | 'yoy'; range: string; qs: string };
@@ -251,8 +251,7 @@ const QUICK_RANGES: [string, string][] = [
 ];
 
 export function PageShell({ crumbs, title, children, f, compare }: { crumbs: string[]; title: string; children: React.ReactNode; f?: ReturnType<typeof useFilters>; compare?: boolean }) {
-  const { company, setCompany, companies, platform, setPlatform, platformMeta, triggerRefresh } = useReportContext();
-  const platforms: PlatformId[] = ['facebook', 'tiktok', 'youtube'];
+  const { company, setCompany, companies, channel, setChannel, channelLabel, triggerRefresh } = useReportContext();
   return (
     <div className="page">
       <div className="topbar">
@@ -264,14 +263,14 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
           ))}
         </div>
         <div className="top-actions">
-          <span className="top-pill">{company} · {platformMeta.shortName}</span>
+          <span className="top-pill">{company} · {channelLabel}</span>
           <button type="button" className="top-pill ai-btn" onClick={triggerRefresh}>↻ Đồng bộ dữ liệu</button>
         </div>
       </div>
       <div className="page-head">
         <div>
           <h1>{title}</h1>
-          <p className="page-sub">Phân tích, đối chiếu và đánh giá hiệu quả từ dữ liệu Export (Facebook · TikTok · YouTube · Organic)</p>
+          <p className="page-sub">Organic và Paid Media từ Google Sheet của Facebook · YouTube · TikTok · Shopee</p>
         </div>
         {f && (
           <div className="seg">
@@ -285,15 +284,12 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
       </div>
       {f && <FilterBar f={f} compare={compare} />}
       <div className="channel-bar">
-        {platforms.map((pid) => {
-          const m = PLATFORM_META[pid];
-          return (
-            <button key={pid} type="button" className={'ch-pill' + (platform === pid ? ' on' : '')} onClick={() => setPlatform(pid)}>
-              <span className="ch-dot" style={{ background: platform === pid ? '#86efac' : m.primaryColor }} />
-              {m.name}
-            </button>
-          );
-        })}
+        {CHANNELS.map((c) => (
+          <button key={c.id} type="button" className={'ch-pill' + (channel === c.id ? ' on' : '')} aria-pressed={channel === c.id} onClick={() => setChannel(c.id)}>
+            <span className="ch-dot" style={{ background: channel === c.id ? '#86efac' : c.color }} />
+            {c.label}
+          </button>
+        ))}
         <span className="ch-sep" />
         <select className="ch-sel" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Chọn workspace">
           {companies.map((c) => <option key={c} value={c}>Workspace: {c}</option>)}
@@ -304,10 +300,9 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
   );
 }
 
-export function State({ loading, error, empty }: { loading: boolean; error: string; empty?: boolean }) {
+export function State({ loading, error }: { loading: boolean; error: string; empty?: boolean }) {
   if (error) return <div className="state err">Lỗi: {error}</div>;
   if (loading) return <div className="state">Đang tải dữ liệu…</div>;
-  if (empty) return <div className="state">Không có dữ liệu export cho bộ lọc hiện tại.</div>;
   return null;
 }
 

@@ -133,7 +133,7 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
   return (
     <PageShell crumbs={['Paid Media', platformMeta.name, title]} title={`${title} · ${platformMeta.shortName}`} f={f}>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
-      {data && rows.length > 0 && t && (
+      {data && t && (
         <>
           <Insight>
             {leader && <>{entity} dẫn đầu doanh thu: <b>{leader.label}</b> · {pct(t.revenue ? (leader.revenue / t.revenue) * 100 : 0)} tổng doanh thu. </>}

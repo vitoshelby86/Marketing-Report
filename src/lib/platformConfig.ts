@@ -70,3 +70,17 @@ export function normalizePlatform(raw?: string | null): PlatformId {
   if (v === 'youtube' || v === 'yt') return 'youtube';
   return 'facebook';
 }
+
+/** Kênh đang xem trên thanh chọn kênh: 'all' gộp cả 4 kênh. */
+export type ChannelId = 'all' | 'facebook' | 'youtube' | 'tiktok' | 'shopee';
+export const CHANNELS: { id: ChannelId; label: string; color: string }[] = [
+  { id: 'all', label: 'Tất cả kênh', color: '#0e7a48' },
+  { id: 'facebook', label: 'Facebook', color: '#1877F2' },
+  { id: 'youtube', label: 'YouTube', color: '#dc2626' },
+  { id: 'tiktok', label: 'TikTok', color: '#fe2c55' },
+  { id: 'shopee', label: 'Shopee', color: '#ee4d2d' },
+];
+export function normalizeChannel(raw?: string | null): ChannelId {
+  const v = String(raw || '').toLowerCase().trim();
+  return (CHANNELS.find((c) => c.id === v)?.id || 'all') as ChannelId;
+}

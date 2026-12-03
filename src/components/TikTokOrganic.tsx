@@ -30,12 +30,9 @@ export function TikTokOrganicPage() {
 
   return (
     <PageShell crumbs={['Organic', 'TikTok video']} title="Hiệu suất video Organic TikTok">
-      <State loading={loading} error={error} empty={!loading && !error && data?.empty} />
-      {data?.empty && data.error && <div className="state err">{data.error}</div>}
-      {data?.empty && !data.error && !loading && (
-        <div className="state">Tab Organic của Sheet TikTok chưa có dòng video nào.</div>
-      )}
-      {data && !data.empty && (
+      <State loading={loading} error={error} empty={!loading && !error && false} />
+      {data?.error && <div className="state err">{data.error}</div>}
+      {data && t && (
         <>
           <Insight>
             Số liệu video cộng dồn trong <b>{rangeText}</b> (không chia theo ngày nên không áp dụng bộ lọc ngày). Trong {int(t.videos)} video có{' '}
