@@ -1,53 +1,104 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import Link from 'next/link';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
 import { Card, DataTable, PageShell, State, useFetch, useFilters } from './kit';
-import { dec, dmy, dmyFull, int, money, pct } from './format';
+import { PALETTE, dec, dmy, dmyFull, int, money, pct } from './format';
+import { useReportContext } from '@/lib/context';
+import { PLATFORM_META, PlatformId } from '@/lib/platformConfig';
 
 const fmtUnit = (unit: string, v: number) =>
   v == null || isNaN(v) ? '–' : unit === 'pct' ? pct(v) : unit === 'x' ? dec(v) : int(v);
 
-const STATUS_TXT: Record<string, string> = { good: 'Đạt mục tiêu', warn: 'Cần chú ý', bad: 'Dưới ngưỡng' };
+const KpiIcon = ({ kind }: { kind: string }) => {
+  const p = { width: 15, height: 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  switch (kind) {
+    case 'spend': return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M14.5 9a2.5 2.5 0 0 0-5 0c0 2 5 2 5 4a2.5 2.5 0 0 1-5 0M12 6v12" /></svg>;
+    case 'revenue': return <svg {...p}><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" /></svg>;
+    case 'orders': return <svg {...p}><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" /></svg>;
+    case 'aov': return <svg {...p}><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>;
+    case 'cp_rev': return <svg {...p}><line x1="19" y1="5" x2="5" y2="19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>;
+    case 'roas': return <svg {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></svg>;
+    case 'cpo': return <svg {...p}><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>;
+    default: return <svg {...p}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>;
+  }
+};
 
-function TargetHint({ m }: { m: any }) {
-  if (!m.target) return null;
-  const lowerIsGood = m.target.good < m.target.warn;
-  const f = (v: number) => fmtUnit(m.unit, v);
-  return <span className="thint">{lowerIsGood ? `Tốt ≤ ${f(m.target.good)} · Cảnh báo > ${f(m.target.warn)}` : `Tốt ≥ ${f(m.target.good)} · Cảnh báo < ${f(m.target.warn)}`}</span>;
-}
+const ICON_BG: Record<string, { bg: string; fg: string }> = {
+  spend: { bg: '#fef3c7', fg: '#d97706' },
+  cpo: { bg: '#e0f2fe', fg: '#0284c7' },
+  orders: { bg: '#ffe4e6', fg: '#e11d48' },
+  aov: { bg: '#f3e8ff', fg: '#7c3aed' },
+  revenue: { bg: '#dcfce7', fg: '#15803d' },
+  cp_rev: { bg: '#ccfbf1', fg: '#0d9488' },
+  roas: { bg: '#dcfce7', fg: '#0e7a48' },
+  cost_inbox: { bg: '#fce7f3', fg: '#db2777' },
+  close_rate: { bg: '#e0f2fe', fg: '#0284c7' },
+  return_rate: { bg: '#fee2e2', fg: '#dc2626' },
+};
 
-function T1Card({ m }: { m: any }) {
+function ExecKpiCard({ m }: { m: any }) {
+  const col = ICON_BG[m.key] || { bg: '#e6f5ed', fg: '#0e7a48' };
   const d = m.delta;
+  const pctFill = m.target
+    ? m.lowerBetter
+      ? Math.min(100, Math.max(8, Math.round((m.target.good / Math.max(m.value, 1)) * 100)))
+      : Math.min(100, Math.max(8, Math.round((m.value / Math.max(m.target.good, 1)) * 100)))
+    : null;
+  const barColor = m.status === 'bad' ? '#dc2626' : m.status === 'warn' ? '#f59e0b' : '#0e7a48';
+
   return (
-    <div className={'t1 ' + (m.status || 'none')}>
-      <div className="t1-top"><span>{m.label}</span>{m.status && <i className={'dot ' + m.status} title={STATUS_TXT[m.status]} />}</div>
-      <div className="t1-val">
-        {m.key === 'old_share' ? <>{pct(m.value, 0)} <small>cũ</small> · {pct(m.extra?.newShare ?? 0, 0)} <small>mới</small></> : fmtUnit(m.unit, m.value)}
+    <div className="ekpi">
+      <div className="ekpi-head">
+        <div className="ekpi-lbl">
+          <span className="ekpi-ic" style={{ background: col.bg, color: col.fg }}>
+            <KpiIcon kind={m.key} />
+          </span>
+          <span>{m.label}</span>
+        </div>
+        {m.status && <i className={'dot ' + m.status} />}
       </div>
+      <div className="ekpi-val">{fmtUnit(m.unit, m.value)}</div>
+      <div className="ekpi-meta">{m.note}</div>
+      {pctFill != null && (
+        <div className="pbar-row">
+          <div className="pbar"><i style={{ width: `${pctFill}%`, background: barColor }} /></div>
+          <span className="pbar-pct">{pctFill}%</span>
+        </div>
+      )}
       {d != null ? (
         <div className={'delta ' + (m.neutral ? 'flat' : m.worse ? 'down' : 'up')}>
-          {d > 0 ? '▲' : '▼'} {pct(Math.abs(d))} <small>vs kỳ trước ({m.key === 'old_share' ? pct(m.prev, 0) : fmtUnit(m.unit, m.prev)})</small>
+          {d > 0 ? '↑' : '↓'} {pct(Math.abs(d))} <small>so với kỳ trước</small>
         </div>
-      ) : <div className="delta flat"><small>Chưa có kỳ so sánh</small></div>}
-      <div className="t1-note">{m.key === 'spend' && m.extra?.fee ? `Đã gồm thuế phí +${dec(m.extra.fee, 1)}%` : m.note}</div>
-      <TargetHint m={m} />
+      ) : (
+        <div className="delta flat"><small>Kỳ hiện tại ({m.group})</small></div>
+      )}
     </div>
   );
 }
 
-const TABS: [string, string][] = [['account', 'Tài khoản QC'], ['region', 'Vùng miền'], ['category', 'Loại sản phẩm'], ['page', 'Page'], ['format', 'Hình thức chạy'], ['media', 'Media'], ['product', 'Mã sản phẩm'], ['creative', 'Mã media'], ['source', 'Nguồn đơn'], ['campaign', 'Camp']];
+const TABS: [string, string][] = [
+  ['account', 'Tài khoản QC'], ['region', 'Vùng miền'], ['category', 'Loại sản phẩm'], ['page', 'Page'],
+  ['format', 'Hình thức chạy'], ['media', 'Media'], ['product', 'Mã sản phẩm'], ['creative', 'Mã media'],
+  ['source', 'Nguồn đơn'], ['campaign', 'Camp'],
+];
+
 const SRC_NOTE: Record<string, string> = {
-  region: 'Doanh số và số đơn theo vùng miền từ cột Tỉnh/Thành phố trên BC_Sale (không gắn chi phí quảng cáo theo vùng).',
+  region: 'Doanh số và số đơn theo vùng miền từ cột Tỉnh/Thành phố trên BC_Sale.',
   category: 'Doanh số và số đơn theo mã sản phẩm chính của đơn hàng trên BC_Sale.',
-  account: 'Chi phí theo tài khoản quảng cáo (BC_Chung); doanh số của các đơn gắn được vào camp thuộc tài khoản đó (đơn không gắn camp nằm ở dòng “Không gắn QC”).',
+  account: 'Chi phí theo tài khoản quảng cáo (BC_Chung); doanh số của các đơn gắn được vào camp thuộc tài khoản đó.',
   page: 'Chi phí theo page (BC_Chung), doanh số theo page của đơn (BC_Sale).',
   format: 'Hình thức chạy lấy từ cột Hình thức / tên camp trên BC_Chung (Purchase, Mess, Mess sale...).',
   media: 'Media lấy từ tên camp trên BC_Chung (Video, Hình ảnh).',
   product: 'Mã sản phẩm lấy từ tên camp (BC_Chung) và tên sản phẩm (BC_Sale).',
-  creative: 'Mã media (creative) lấy từ cột Mã content / tên camp trên BC_Chung, ví dụ V001.',
+  creative: 'Mã media (creative) lấy từ cột Mã content / tên camp trên BC_Chung.',
   source: 'Nguồn đơn trên BC_Sale; chi phí quảng cáo tính theo nền tảng trên BC_Chung.',
   campaign: 'Theo camp quảng cáo trên BC_Chung và đơn khớp Ad Id / Campaign từ BC_Sale.',
 };
+
 const MET: { key: string; label: string; unit: string; get: (r: any) => number; lowerBetter?: boolean }[] = [
   { key: 'spend', label: 'Chi phí', unit: 'money', get: (r) => r.spend },
   { key: 'cost_inbox', label: 'CP/Inbox', unit: 'money', get: (r) => r.cost_inbox, lowerBetter: true },
@@ -56,10 +107,7 @@ const MET: { key: string; label: string; unit: string; get: (r: any) => number; 
   { key: 'cp_rev', label: 'CP/DS', unit: 'pct', get: (r) => r.cp_rev, lowerBetter: true },
   { key: 'roas', label: 'ROAS', unit: 'x', get: (r) => r.roas },
   { key: 'aov', label: 'AOV', unit: 'money', get: (r) => r.aov },
-  { key: 'aov_new', label: 'AOV khách mới', unit: 'money', get: (r) => r.aov_new },
-  { key: 'aov_old', label: 'AOV khách cũ', unit: 'money', get: (r) => r.aov_old },
   { key: 'close_rate', label: 'Tỉ lệ chốt', unit: 'pct', get: (r) => r.close_rate },
-  { key: 'new_revenue', label: 'Doanh số khách mới', unit: 'money', get: (r) => r.new_revenue },
 ];
 
 function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; dim: string; setDim: (d: string) => void; cmp: string }) {
@@ -79,16 +127,16 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
   const dcell = (v: number | null, lower?: boolean) => v == null ? '' : <small className={(lower ? v > 0 : v < 0) ? 'neg' : 'pos'}> {v > 0 ? '▲' : '▼'}{pct(Math.abs(v), 0)}</small>;
   const noSpend = (v: any) => (hasSpend ? v : '–');
   return (
-    <Card title="Tầng 3 · Chỉ số nguyên nhân (bóc tách)" sub={SRC_NOTE[dim]}>
+    <Card title="Bóc tách chi tiết theo chiều dữ liệu" sub={SRC_NOTE[dim]}>
       <div className="tabs">{TABS.map(([k, l]) => <button key={k} className={dim === k ? 'on' : ''} onClick={() => setDim(k)}>{l}</button>)}</div>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
       {rows.length > 0 && (
         <>
           <div className="row"><label>Biểu đồ theo chỉ số
             <select value={met.key} onChange={(e) => setMetric(e.target.value)} style={{ width: 'auto' }}>{metrics.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></label></div>
-          <ResponsiveContainer width="100%" height={260}>
+          <ResponsiveContainer width="100%" height={250}>
             <BarChart data={chart} margin={{ top: 8, right: 8, left: 0, bottom: chart.length > 6 ? 36 : 0 }}>
-              <CartesianGrid stroke="#eef0f4" vertical={false} />
+              <CartesianGrid stroke="#eef2ef" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={0} angle={chart.length > 6 ? -25 : 0} textAnchor={chart.length > 6 ? 'end' : 'middle'} height={chart.length > 6 ? 56 : 30} />
               <YAxis tickFormatter={(v) => fmtUnit(met.unit, v)} tick={{ fontSize: 11 }} width={92} />
               <Tooltip formatter={(v: any) => fmtUnit(met.unit, Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
@@ -110,10 +158,6 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
             { key: 'roas', label: 'ROAS', fmt: (v, r) => hasSpend ? <>{dec(v)}{dcell(r.d_roas)}</> : '–', best: 'max' },
             { key: 'close_rate', label: 'Tỉ lệ chốt', fmt: (v) => noSpend(pct(v)), best: 'max' },
             { key: 'aov', label: 'AOV', fmt: (v, r) => <>{int(v)}{dcell(r.d_aov)}</>, best: 'max' },
-            { key: 'aov_new', label: 'AOV mới', fmt: (v) => int(v) },
-            { key: 'aov_old', label: 'AOV cũ', fmt: (v) => int(v) },
-            { key: 'cp_rev_new', label: 'CP/DS mới', fmt: (v) => noSpend(pct(v)), best: 'min' },
-            { key: 'old_share', label: '% DS khách cũ', fmt: (v) => pct(v, 0) },
           ]} />
         </>
       )}
@@ -121,60 +165,269 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
   );
 }
 
+const DAILY_METRICS = [
+  { key: 'revenue', label: 'Doanh số', fmt: money },
+  { key: 'orders', label: 'Đơn hàng', fmt: int },
+  { key: 'spend', label: 'Ngân sách Ads', fmt: money },
+  { key: 'aov', label: 'AOV', fmt: money },
+  { key: 'roas', label: 'ROAS', fmt: (v: number) => dec(v, 2) },
+];
+
+function MiniDonutCard({ title, data, valueKey, centerVal, centerLbl, unit = 'money' }: {
+  title: string; data: any[]; valueKey: string; centerVal: string; centerLbl: string; unit?: 'money' | 'pct';
+}) {
+  const total = data.reduce((s, d) => s + (d[valueKey] || 0), 0);
+  const items = data.filter((d) => d[valueKey] > 0).slice(0, 5);
+  return (
+    <Card title={title}>
+      {items.length > 0 ? (
+        <div className="mini-donut-wrap">
+          <div style={{ position: 'relative', width: 120, height: 120, flex: 'none' }}>
+            <ResponsiveContainer width="100%" height={120}>
+              <PieChart>
+                <Pie data={items} dataKey={valueKey} nameKey="label" innerRadius={36} outerRadius={54} paddingAngle={2} isAnimationActive={false}>
+                  {items.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
+                </Pie>
+                <Tooltip formatter={(v: any) => unit === 'pct' ? pct(Number(v)) : money(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 11.5 }} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="donut-center"><b style={{ fontSize: 12 }}>{centerVal}</b><span style={{ fontSize: 10 }}>{centerLbl}</span></div>
+          </div>
+          <ul className="mini-legend">
+            {items.map((d, i) => (
+              <li key={d.label}>
+                <i style={{ background: PALETTE[i % PALETTE.length] }} />
+                <span title={d.label}>{d.label}</span>
+                <b>{unit === 'pct' ? pct(d[valueKey]) : total ? pct((d[valueKey] / total) * 100, 0) : '–'}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : <div className="muted">Chưa có dữ liệu trong kỳ.</div>}
+    </Card>
+  );
+}
+
 export default function Overview() {
   const f = useFilters();
+  const { company, setCompany, companies, platform, setPlatform } = useReportContext();
   const cmp = f.cmp === 'yoy' ? 'yoy' : 'prev';
   const { data, loading, error } = useFetch<any>(`/api/report/overview?from=${f.from}&to=${f.to}&cmp=${cmp}`);
-  const [dim, setDim] = useState('region');
+  const [dim, setDim] = useState('page');
+  const [dailyKey, setDailyKey] = useState('revenue');
   const t3 = useRef<HTMLDivElement>(null);
-  useEffect(() => { /* giữ tab khi đổi bộ lọc */ }, [f.from]);
-  const goto = (d: string) => { setDim(d); setTimeout(() => t3.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
-  const t1 = data?.tier1 || [];
-  const mkt = t1.filter((m: any) => m.group === 'MKT'), sale = t1.filter((m: any) => m.group === 'Sale');
-    const empty = data && !data.hasPrev && !t1.some((m: any) => m.value);
-  return (
-    <PageShell crumbs={['Báo cáo', 'Tổng quan']} title="Tổng quan hiệu quả" f={f} compare={false}>
-      <div className="row" style={{ marginTop: -4 }}>
-        <label>So sánh với
-          <select value={cmp} onChange={(e) => f.set({ cmp: e.target.value })} style={{ width: 'auto' }}>
-            <option value="prev">Kỳ liền trước</option><option value="yoy">Cùng kỳ năm trước</option>
-          </select></label>
-        {data && <span className="muted">Khách mới = {data.factors.newCustomerDays ? `chưa mua trong ${data.factors.newCustomerDays} ngày trước` : 'chưa từng mua trước đó'} · chi phí ads {data.factors.adsFeePct ? `đã cộng ${dec(data.factors.adsFeePct, 1)}% thuế phí` : 'chưa cộng thuế phí'} </span>}
-      </div>
-      <State loading={loading} error={error} empty={!!empty} />
-      {data && !empty && (
-        <>
-          <h2 className="tier">Tầng 1 · Chỉ số kết quả <small>dùng để cảnh báo</small></h2>
-          <div className="blk"><h4>MKT</h4><div className="t1grid">{mkt.map((m: any) => <T1Card key={m.key} m={m} />)}</div></div>
-          <div className="blk"><h4>Sale</h4><div className="t1grid">{sale.map((m: any) => <T1Card key={m.key} m={m} />)}</div></div>
 
-          <h2 className="tier">Tầng 2 · Tách khách mới / khách cũ <small>chỉ số Tầng 1 xấu đi do nhóm nào?</small></h2>
-          <div className="t1grid three">{data.tier2.map((m: any) => <T1Card key={m.key} m={m} />)}</div>
-          <div className="grid2">
-            <Card title="Doanh số khách mới và cũ theo ngày" className="span2">
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={data.daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="#eef0f4" vertical={false} />
+  const t1 = data?.tier1 || [];
+  const totals = data?.totals;
+  const byPage: any[] = data?.byPage || [];
+  const topProducts: any[] = data?.topProducts || [];
+  const empty = data && !data.hasPrev && !t1.some((m: any) => m.value);
+  const activeDaily = DAILY_METRICS.find((m) => m.key === dailyKey) || DAILY_METRICS[0];
+  const platforms: PlatformId[] = ['facebook', 'tiktok', 'youtube'];
+
+  const execCards = useMemo(() => {
+    if (!t1.length) return [];
+    const pick = ['spend', 'orders', 'aov', 'revenue', 'cp_rev', 'roas', 'cpo', 'cost_inbox', 'close_rate', 'cpv', 'roi', 'view_rate'];
+    return pick.map((k) => t1.find((m: any) => m.key === k)).filter(Boolean).slice(0, 8);
+  }, [t1]);
+
+  const topPage = [...byPage].sort((a, b) => b.revenue - a.revenue)[0];
+  const highSpendNoOrder = [...byPage].filter((p) => p.spend > 0 && p.orders === 0).sort((a, b) => b.spend - a.spend)[0];
+
+  return (
+    <PageShell crumbs={['Performance Marketing', 'Báo cáo tổng quan']} title="Báo cáo Performance Marketing" f={f} compare={false}>
+      <div className="channel-bar">
+        {platforms.map((pid) => {
+          const m = PLATFORM_META[pid];
+          return (
+            <button key={pid} type="button" className={'ch-pill' + (platform === pid ? ' on' : '')} onClick={() => setPlatform(pid)}>
+              <span className="ch-dot" style={{ background: platform === pid ? '#34d399' : m.primaryColor }} />
+              {m.name}
+            </button>
+          );
+        })}
+        <span className="ch-sep" />
+        <select className="ch-sel" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Chọn workspace">
+          {companies.map((c) => <option key={c} value={c}>Workspace: {c}</option>)}
+        </select>
+        <select className="ch-sel" value={cmp} onChange={(e) => f.set({ cmp: e.target.value })} aria-label="Kỳ so sánh">
+          <option value="prev">So sánh: Kỳ liền trước</option>
+          <option value="yoy">So sánh: Cùng kỳ năm trước</option>
+        </select>
+      </div>
+
+      <State loading={loading} error={error} empty={!!empty} />
+
+      {data && !empty && totals && (
+        <>
+          <div className="kpis-exec">
+            {execCards.map((m: any) => <ExecKpiCard key={m.key} m={m} />)}
+          </div>
+
+          <div className="exec-row2">
+            <Card title="Diễn biến hiệu suất theo ngày" sub={`${dmyFull(data.range.from)} – ${dmyFull(data.range.to)} · BC_Chung & BC_Sale`}>
+              <div className="mtabs">
+                {DAILY_METRICS.map((m) => (
+                  <button key={m.key} type="button" className={dailyKey === m.key ? 'on' : ''} onClick={() => setDailyKey(m.key)}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <ResponsiveContainer width="100%" height={235}>
+                <AreaChart data={data.daily} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="execAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0e7a48" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#0e7a48" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="#eef2ef" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} />
-                  <YAxis tickFormatter={money} tick={{ fontSize: 11 }} width={92} />
-                  <Tooltip labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => money(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="new_revenue" name="Khách mới" stackId="a" fill="#0e7a48" isAnimationActive={false} />
-                  <Bar dataKey="old_revenue" name="Khách cũ" stackId="a" fill="#6ee7b7" isAnimationActive={false} />
-                </BarChart>
+                  <YAxis tickFormatter={activeDaily.fmt} tick={{ fontSize: 11 }} width={86} />
+                  <Tooltip labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => activeDaily.fmt(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                  <Area type="monotone" dataKey={activeDaily.key} name={activeDaily.label} stroke="#0e7a48" strokeWidth={2.2} fill="url(#execAreaGrad)" dot={false} isAnimationActive={false} />
+                </AreaChart>
               </ResponsiveContainer>
             </Card>
-            <Card title="So sánh khách mới và cũ">
+
+            <Card title="Cơ cấu khách & nguồn đơn" sub="Phân tách từ SĐT & Ad Id trên BC_Sale">
+              <div className="goal-list">
+                <div>
+                  <div className="goal-item-top"><b>Khách mới</b><span>{int(totals.new_orders)} đơn · {money(totals.new_revenue)}</span></div>
+                  <div className="pbar"><i style={{ width: `${totals.revenue ? (totals.new_revenue / totals.revenue) * 100 : 0}%`, background: '#0e7a48' }} /></div>
+                </div>
+                <div>
+                  <div className="goal-item-top"><b>Khách quay lại</b><span>{int(totals.old_orders)} đơn · {money(totals.old_revenue)}</span></div>
+                  <div className="pbar"><i style={{ width: `${totals.revenue ? (totals.old_revenue / totals.revenue) * 100 : 0}%`, background: '#0284c7' }} /></div>
+                </div>
+                <div>
+                  <div className="goal-item-top"><b>Đơn gắn QC (Ad Id)</b><span>{int(totals.ads_orders)} đơn · {money(totals.ads_revenue)}</span></div>
+                  <div className="pbar"><i style={{ width: `${totals.orders ? (totals.ads_orders / totals.orders) * 100 : 0}%`, background: '#10b981' }} /></div>
+                </div>
+                <div>
+                  <div className="goal-item-top"><b>Đơn ngoài QC</b><span>{int(totals.nonad_orders)} đơn · {money(totals.nonad_revenue)}</span></div>
+                  <div className="pbar"><i style={{ width: `${totals.orders ? (totals.nonad_orders / totals.orders) * 100 : 0}%`, background: '#f59e0b' }} /></div>
+                </div>
+              </div>
+              <div className="mint-box">
+                <small>Doanh số khách mới (AOV {int(totals.aov_new)})</small>
+                <b>{money(totals.new_revenue)}₫</b>
+                <span>CP/DS khách mới: {pct(totals.cp_rev_new)}</span>
+              </div>
+            </Card>
+
+            <Card title="Tổng hợp chỉ số 2 sheet" sub="Đối soát BC_Chung & BC_Sale">
               <table className="mini">
-                <thead><tr><th></th><th>Khách mới</th><th>Khách cũ</th></tr></thead>
+                <thead><tr><th>Chỉ số</th><th style={{ textAlign: 'right' }}>Giá trị thực tế</th></tr></thead>
                 <tbody>
-                  <tr><td>Doanh số</td><td>{int(data.split.new.revenue)}</td><td>{int(data.split.old.revenue)}</td></tr>
-                  <tr><td>Số đơn</td><td>{int(data.split.new.orders)}</td><td>{int(data.split.old.orders)}</td></tr>
-                  <tr><td>AOV</td><td>{int(data.split.new.aov)}</td><td>{int(data.split.old.aov)}</td></tr>
-                  <tr><td>CP/DS</td><td>{pct(data.split.new.cp_rev)}</td><td className="muted">không gắn chi phí</td></tr>
+                  <tr><td>Ngân sách Ads</td><td style={{ textAlign: 'right', fontWeight: 700 }}>{money(totals.spend)}</td></tr>
+                  <tr><td>Hiển thị / Click</td><td style={{ textAlign: 'right' }}>{int(totals.impressions)} / {int(totals.clicks)}</td></tr>
+                  <tr><td>Tổng Inbox</td><td style={{ textAlign: 'right' }}>{int(totals.inbox)} ({int(totals.cost_inbox)}/ib)</td></tr>
+                  <tr><td>Đơn chốt / Hủy</td><td style={{ textAlign: 'right' }}>{int(totals.orders)} / {int(totals.cancelled)}</td></tr>
+                  <tr><td>Doanh số thực</td><td style={{ textAlign: 'right', fontWeight: 700, color: '#0e7a48' }}>{money(totals.revenue)}</td></tr>
                 </tbody>
               </table>
-              <p className="muted">CP/DS khách mới = toàn bộ chi phí ads ÷ doanh số khách mới (xem như chi phí ads dành để kéo khách mới).</p>
+              {totals.orders > 0 && totals.ads_orders < totals.orders * 0.2 ? (
+                <div className="callout-warn">
+                  Hiện có <b>{int(totals.nonad_orders)}/{int(totals.orders)}</b> đơn trên BC_Sale chưa gắn Ad Id khớp sang BC_Chung.
+                </div>
+              ) : (
+                <div className="callout-ok">
+                  Đã khớp <b>{int(totals.ads_orders)}/{int(totals.orders)}</b> đơn có Ad Id sang BC_Chung.
+                </div>
+              )}
+            </Card>
+          </div>
+
+          <div className="exec-row3">
+            <MiniDonutCard
+              title="Tỉ trọng chi phí Ads theo Page"
+              data={byPage}
+              valueKey="spend"
+              centerVal={money(totals.spend)}
+              centerLbl="Tổng chi phí"
+            />
+            <MiniDonutCard
+              title="Tỉ trọng doanh thu theo Page"
+              data={byPage}
+              valueKey="revenue"
+              centerVal={money(totals.revenue)}
+              centerLbl="Tổng doanh thu"
+            />
+            <MiniDonutCard
+              title="Đơn hàng theo Page"
+              data={byPage}
+              valueKey="orders"
+              centerVal={int(totals.orders)}
+              centerLbl="Tổng đơn"
+            />
+            <Card title="Top 5 sản phẩm bán chạy" right={<Link href="/san-pham" style={{ fontSize: 12, fontWeight: 600 }}>Xem tất cả →</Link>}>
+              {topProducts.length > 0 ? (
+                <table className="mini">
+                  <thead><tr><th>#</th><th>Sản phẩm</th><th style={{ textAlign: 'right' }}>Đơn</th><th style={{ textAlign: 'right' }}>Doanh thu</th></tr></thead>
+                  <tbody>
+                    {topProducts.map((p, i) => (
+                      <tr key={p.name}>
+                        <td>{i + 1}</td>
+                        <td title={p.name} style={{ maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</td>
+                        <td style={{ textAlign: 'right' }}>{int(p.orders)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{money(p.revenue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <div className="muted">Chưa có dữ liệu sản phẩm.</div>}
+            </Card>
+          </div>
+
+          <div className="exec-row4">
+            <Card title="Hiệu suất theo Page" sub="Đối chiếu chi phí BC_Chung & doanh thu BC_Sale">
+              <DataTable
+                first={{ key: 'label', label: 'Page' }}
+                rows={byPage}
+                total={{ ...totals, label: 'Tổng' }}
+                cols={[
+                  { key: 'spend', label: 'Ngân sách Ads', fmt: (v) => int(v) },
+                  { key: 'inbox', label: 'Inbox', fmt: (v) => int(v) },
+                  { key: 'orders', label: 'Số đơn', fmt: (v) => int(v) },
+                  { key: 'aov', label: 'AOV', fmt: (v) => int(v), best: 'max' },
+                  { key: 'revenue', label: 'Doanh thu', fmt: (v) => int(v) },
+                  { key: 'cp_rev', label: 'CP/DT', fmt: (v) => pct(v), best: 'min' },
+                  { key: 'roas', label: 'ROAS', fmt: (v) => dec(v), best: 'max' },
+                  { key: 'spend_share', label: '% Chi phí', fmt: (v) => pct(v, 0) },
+                ]}
+              />
+            </Card>
+
+            <Card title="Nhận định từ dữ liệu thực tế" sub="Tự động tổng hợp từ BC_Chung & BC_Sale">
+              <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.55 }}>
+                Tổng ngân sách đạt <b>{money(totals.spend)}₫</b> trên <b>{int(byPage.filter((p) => p.spend > 0).length)}</b> page, mang về <b>{int(totals.orders)}</b> đơn chốt (<b>{money(totals.revenue)}₫</b>).
+              </p>
+              <div className="ai-diag">
+                <div className="ai-col good">
+                  <h4>Điểm tích cực</h4>
+                  <ul>
+                    {topPage && <li>Page <b>{topPage.label}</b> dẫn đầu doanh thu ({money(topPage.revenue)}₫).</li>}
+                    <li>AOV đạt <b>{money(totals.aov)}₫</b> ({int(totals.new_orders)} khách mới).</li>
+                    <li>Tỉ lệ hoàn hiện tại: <b>{pct(totals.return_rate)}</b>.</li>
+                  </ul>
+                </div>
+                <div className="ai-col warn">
+                  <h4>Cần lưu ý</h4>
+                  <ul>
+                    <li>BC_Sale hiện có dữ liệu 4 ngày ({int(totals.orders)} đơn), nên ROAS tổng đang là <b>{dec(totals.roas)}</b>.</li>
+                    {highSpendNoOrder && <li><b>{highSpendNoOrder.label}</b> chi {money(highSpendNoOrder.spend)}₫ chưa có đơn khớp.</li>}
+                  </ul>
+                </div>
+                <div className="ai-col act">
+                  <h4>Đề xuất</h4>
+                  <ul>
+                    <li>Bổ sung đủ ngày trên BC_Sale để đối chiếu ROAS cùng kỳ với BC_Chung.</li>
+                    <li>Gắn đủ cột <code>Ad Id</code> trên Poscake để giảm {int(totals.nonad_orders)} đơn ngoài QC.</li>
+                  </ul>
+                </div>
+              </div>
+              <Link href="/theo-camp" className="ai-cta">Xem phân tích chi tiết theo Camp →</Link>
             </Card>
           </div>
 

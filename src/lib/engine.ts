@@ -739,10 +739,19 @@ export async function buildOverview(q: QueryParams) {
     makeTierCard('old_share', 'Tỉ trọng khách cũ / mới', 'T2', 'pct', cur.old_share, prv?.old_share ?? null, { neutral: true, note: 'Tách theo SĐT trên BC_Sale', extra: { newShare: 100 - cur.old_share } }),
   ];
 
-  const byDay = new Map<string, { date: string; new_revenue: number; old_revenue: number; new_orders: number; old_orders: number }>();
+  const byDay = new Map<string, { date: string; spend: number; revenue: number; orders: number; new_revenue: number; old_revenue: number; new_orders: number; old_orders: number; inbox: number; clicks: number }>();
+  for (const a of curSlice.ads) {
+    const entry = byDay.get(a.date) || { date: a.date, spend: 0, revenue: 0, orders: 0, new_revenue: 0, old_revenue: 0, new_orders: 0, old_orders: 0, inbox: 0, clicks: 0 };
+    entry.spend += a.spend;
+    entry.inbox += a.inbox;
+    entry.clicks += a.clicks;
+    byDay.set(a.date, entry);
+  }
   for (const o of curSlice.orders) {
     if (o.is_cancelled) continue;
-    const entry = byDay.get(o.date) || { date: o.date, new_revenue: 0, old_revenue: 0, new_orders: 0, old_orders: 0 };
+    const entry = byDay.get(o.date) || { date: o.date, spend: 0, revenue: 0, orders: 0, new_revenue: 0, old_revenue: 0, new_orders: 0, old_orders: 0, inbox: 0, clicks: 0 };
+    entry.revenue += o.revenue;
+    entry.orders += 1;
     if (o.is_new_customer) {
       entry.new_revenue += o.revenue;
       entry.new_orders += 1;
@@ -752,14 +761,67 @@ export async function buildOverview(q: QueryParams) {
     }
     byDay.set(o.date, entry);
   }
-  const daily = Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date));
+  const daily = Array.from(byDay.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => ({
+      ...d,
+      aov: d.orders > 0 ? d.revenue / d.orders : 0,
+      roas: d.spend > 0 ? d.revenue / d.spend : 0,
+    }));
+
+  const pageKeys = Array.from(new Set([...curSlice.ads.map((a) => a.page), ...curSlice.orders.map((o) => o.page)])).filter(Boolean);
+  const byPage = pageKeys
+    .map((pg) => {
+      const m = computeMetrics(
+        curSlice.ads.filter((a) => a.page === pg),
+        curSlice.orders.filter((o) => o.page === pg),
+        pg,
+        pg
+      );
+      return {
+        label: pg,
+        spend: m.spend,
+        inbox: m.inbox,
+        clicks: m.clicks,
+        orders: m.orders,
+        ads_orders: m.ads_orders,
+        revenue: m.revenue,
+        aov: m.aov,
+        cp_rev: m.cp_rev,
+        roas: m.roas,
+        spend_share: cur.spend > 0 ? (m.spend / cur.spend) * 100 : 0,
+        rev_share: cur.revenue > 0 ? (m.revenue / cur.revenue) * 100 : 0,
+      };
+    })
+    .sort((a, b) => b.spend - a.spend || b.revenue - a.revenue);
+
+  const prodMap = new Map<string, { name: string; code: string; orders: number; qty: number; revenue: number }>();
+  for (const o of curSlice.orders) {
+    if (o.is_cancelled) continue;
+    const itemList = o.items.length ? o.items : [{ name: o.product_code, code: o.product_code, qty: 1 }];
+    const totalQty = itemList.reduce((s, x) => s + x.qty, 0) || 1;
+    for (const it of itemList) {
+      const entry = prodMap.get(it.name) || { name: it.name, code: it.code, orders: 0, qty: 0, revenue: 0 };
+      entry.orders += 1;
+      entry.qty += it.qty;
+      entry.revenue += (o.revenue * it.qty) / totalQty;
+      prodMap.set(it.name, entry);
+    }
+  }
+  const topProducts = Array.from(prodMap.values())
+    .sort((a, b) => b.revenue - a.revenue)
+    .slice(0, 5)
+    .map((p) => ({ ...p, share: cur.revenue > 0 ? (p.revenue / cur.revenue) * 100 : 0 }));
 
   return {
     range,
     prevRange: hasPrev ? prevRange : null,
     hasPrev,
+    totals: cur,
     tier1: [...mktCards, ...saleCards],
     tier2,
+    byPage,
+    topProducts,
     anomalies: [],
     split: {
       new: { revenue: cur.new_revenue, orders: cur.new_orders, aov: cur.aov_new, cp_rev: cur.cp_rev_new },
