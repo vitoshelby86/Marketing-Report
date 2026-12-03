@@ -29,7 +29,7 @@ export function TikTokOrganicPage() {
     : [];
 
   return (
-    <PageShell crumbs={['Organic', 'Video TikTok']} title="Hiệu suất video Organic TikTok">
+    <PageShell crumbs={['TikTok Shop', 'Video Organic']} title="Hiệu suất video Organic TikTok">
       <State loading={loading} error={error} empty={!loading && !error && data?.empty} />
       {data?.empty && data.error && <div className="state err">{data.error}</div>}
       {data?.empty && !data.error && !loading && (

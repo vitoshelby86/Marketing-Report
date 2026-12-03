@@ -159,6 +159,8 @@ export interface DatasetBundle {
   tiktokFinance: TikTokFinanceRow[];
   tiktokVideos: TikTokVideoRow[];
   tiktokVideoRange: { from: string; to: string } | null;
+  /** Bảng thô của Sheet TikTok (đã bỏ dòng metadata), dùng cho các trang hiển thị đủ cột. */
+  tiktokRaw: { gmv: Record<string, string>[]; live: Record<string, string>[]; orders: Record<string, string>[]; finance: Record<string, string>[] };
   source: 'sheet' | 'export';
   error?: string;
   tiktokError?: string;
@@ -271,7 +273,7 @@ function cleanAdId(raw: any): string {
   return s.replace(/\.0$/, '');
 }
 
-const DEFAULT_USD_TO_VND = 25400;
+export const DEFAULT_USD_TO_VND = 25400;
 
 function extractCompanyFromCampaign(camp: string): string {
   const low = camp.toLowerCase();
@@ -833,11 +835,11 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
     }
 
-    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, tiktokVideos: videoParsed.rows, tiktokVideoRange: videoParsed.range, source: usedSheet ? 'sheet' : 'export', tiktokError: tiktokError || undefined };
+    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, tiktokVideos: videoParsed.rows, tiktokVideoRange: videoParsed.range, tiktokRaw: { gmv: ttCsv ? parseCsv(ttCsv) : [], live: ttLiveCsv ? parseCsv(ttLiveCsv) : [], orders: ttOrdersCsv ? parseCsv(ttOrdersCsv) : [], finance: ttFinanceCsv ? parseCsv(ttFinanceCsv) : [] }, source: usedSheet ? 'sheet' : 'export', tiktokError: tiktokError || undefined };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
-    return { ads: [], orders: [], tiktokLive: [], tiktokFinance: [], tiktokVideos: [], tiktokVideoRange: null, source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
+    return { ads: [], orders: [], tiktokLive: [], tiktokFinance: [], tiktokVideos: [], tiktokVideoRange: null, tiktokRaw: { gmv: [], live: [], orders: [], finance: [] }, source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
   }
 }
 
