@@ -20,6 +20,8 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...p}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>;
     case 'organic':
       return <svg {...p}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>;
+    case 'settings':
+      return <svg {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
     default:
       return <svg {...p}><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" /></svg>;
   }
@@ -72,7 +74,6 @@ export default function Sidebar() {
         ['/theo-ma-media', 'Theo mã media'],
         ['/theo-ma-san-pham', 'Theo mã sản phẩm QC'],
         ['/tang-truong', 'Tăng trưởng theo tháng'],
-        ['/poscake', 'Kết nối Sheets & Poscake'],
       ],
     },
   ];
@@ -143,13 +144,25 @@ export default function Sidebar() {
         })}
       </nav>
 
-      <div className="side-foot">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span className="dot good" />
-          <b>Dữ liệu hôm nay</b>
+      <div className="side-bottom">
+        <Link href={linkTo('/poscake')} className={'nav-item' + (path === '/poscake' ? ' on' : '')}>
+          <i aria-hidden="true"><NavIcon name="settings" /></i>
+          <span>Cài đặt</span>
+        </Link>
+
+        <div className="side-foot">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span className="dot good" />
+            <b>Dữ liệu hôm nay</b>
+          </div>
+          <span>Live Sheet · BC_Chung + BC_Sale</span>
+          <img
+            src="/images/sidebar-leaves.jpg"
+            alt="Dữ liệu Marketing Report OS"
+            className="side-foot-img"
+          />
+          <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang đồng bộ 2 sheet…')}</span>
         </div>
-        <span>Live Sheet · BC_Chung + BC_Sale</span>
-        <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang đồng bộ 2 sheet…')}</span>
       </div>
     </aside>
   );
