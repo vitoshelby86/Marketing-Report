@@ -55,13 +55,13 @@ export function SalesOverview() {
                 />
               </Card>
               <Card title="Doanh thu theo từng kênh Organic" sub="Đối chiếu trực quan giữa các nguồn Organic">
-                <Bars data={data.organicChannels} x="channel" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
+                <Bars data={data.organicChannels} x="channel" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#4f46e5' }]} />
               </Card>
             </div>
           )}
           <div className="grid2">
             <Card title="Doanh thu & số đơn theo ngày" className="span2">
-              <Bars data={data.daily} x="date" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
+              <Bars data={data.daily} x="date" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#4f46e5' }]} />
             </Card>
             <Card title="Trạng thái đơn">
               <Donut data={data.status.map((s: any) => ({ ...s, name: STATUS[s.g] || s.g }))} nameKey="name" valueKey="c" fmt={int} center="đơn" />
@@ -70,11 +70,11 @@ export function SalesOverview() {
               <Donut data={data.byPage} nameKey="label" valueKey="revenue" center="doanh thu" />
             </Card>
             <Card title="Đơn theo thứ trong tuần">
-              <Bars data={data.weekday.map((w: any) => ({ ...w, name: WD[w.w] }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0e7a48' }]} />
+              <Bars data={data.weekday.map((w: any) => ({ ...w, name: WD[w.w] }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#4f46e5' }]} />
             </Card>
             {data.hour?.length > 0 ? (
               <Card title="Đơn theo giờ trong ngày" sub="Giờ Việt Nam · gợi ý khung giờ chạy quảng cáo">
-                <Bars data={data.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0d9488' }]} />
+                <Bars data={data.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0ea5e9' }]} />
               </Card>
             ) : (
               <Card title="Đơn theo giờ trong ngày" sub="Sheet BC_Sale hiện chỉ lưu ngày (DD/MM/YYYY), chưa có cột giờ tạo đơn">
@@ -126,7 +126,7 @@ export function Products() {
           ]} />
           <div className="grid2">
             <Card title="Top 10 sản phẩm theo doanh thu" className="span2">
-              <Bars data={rows.slice(0, 10)} x="name" rotate bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
+              <Bars data={rows.slice(0, 10)} x="name" rotate bars={[{ key: 'revenue', name: 'Doanh thu', color: '#4f46e5' }]} />
             </Card>
           </div>
           <Card title="Bảng chi tiết sản phẩm" sub="Bấm tiêu đề cột để sắp xếp">
@@ -159,7 +159,7 @@ export function Provinces() {
             { label: 'Tỉ lệ hoàn cao nhất', icon: '↩', value: [...rows].filter((r) => r.orders >= 10).sort((a, b) => b.return_rate - a.return_rate)[0]?.province || '–', sub: 'Tỉnh có từ 10 đơn' },
           ]} />
           <div className="grid2">
-            <Card title="Top 12 tỉnh thành theo doanh thu"><Bars data={rows.slice(0, 12)} x="province" rotate bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} /></Card>
+            <Card title="Top 12 tỉnh thành theo doanh thu"><Bars data={rows.slice(0, 12)} x="province" rotate bars={[{ key: 'revenue', name: 'Doanh thu', color: '#4f46e5' }]} /></Card>
             <Card title="Tỉ trọng doanh thu"><Donut data={rows.slice(0, 8)} nameKey="province" valueKey="revenue" center="doanh thu" /></Card>
           </div>
           <Card title="Bảng chi tiết theo tỉnh thành">
@@ -228,9 +228,9 @@ export function Growth() {
             </Insight>
           )}
           <div className="grid2">
-            <Card title="Doanh thu & ngân sách theo tháng" className="span2"><Bars data={rows} x="label" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }, { key: 'spend', name: 'Ngân sách', color: '#bbf7d0' }]} /></Card>
-            <Card title="ROAS theo tháng"><Bars data={rows} x="label" fmt={(v) => dec(v, 1)} bars={[{ key: 'roas', name: 'ROAS', color: '#064e3b' }]} /></Card>
-            <Card title="Số đơn & AOV"><Bars data={rows} x="label" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#10b981' }]} /></Card>
+            <Card title="Doanh thu & ngân sách theo tháng" className="span2"><Bars data={rows} x="label" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#4f46e5' }, { key: 'spend', name: 'Ngân sách', color: '#c7d2fe' }]} /></Card>
+            <Card title="ROAS theo tháng"><Bars data={rows} x="label" fmt={(v) => dec(v, 1)} bars={[{ key: 'roas', name: 'ROAS', color: '#1e1b4b' }]} /></Card>
+            <Card title="Số đơn & AOV"><Bars data={rows} x="label" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0ea5e9' }]} /></Card>
           </div>
           <Card title="Bảng tăng trưởng theo tháng" sub="% tăng/giảm so với tháng liền trước">
             <DataTable first={{ key: 'label', label: 'Tháng' }} rows={[...rows].reverse()} cols={[

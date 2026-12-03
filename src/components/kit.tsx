@@ -283,7 +283,7 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
           const m = PLATFORM_META[pid];
           return (
             <button key={pid} type="button" className={'ch-pill' + (platform === pid ? ' on' : '')} onClick={() => setPlatform(pid)}>
-              <span className="ch-dot" style={{ background: platform === pid ? '#34d399' : m.primaryColor }} />
+              <span className="ch-dot" style={{ background: platform === pid ? '#a5b4fc' : m.primaryColor }} />
               {m.name}
             </button>
           );
@@ -346,7 +346,7 @@ export function KpiGrid({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
               <div className="spark">
                 <ResponsiveContainer width="100%" height={28}>
                   <AreaChart data={daily} margin={{ top: 2, bottom: 0, left: 0, right: 0 }}>
-                    <Area type="monotone" dataKey={k.spark} stroke="#0e7a48" fill="rgba(14,122,72,.14)" strokeWidth={1.75} dot={false} isAnimationActive={false} />
+                    <Area type="monotone" dataKey={k.spark} stroke="#4f46e5" fill="rgba(79,70,229,.14)" strokeWidth={1.75} dot={false} isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -438,9 +438,9 @@ export function SpendRevenueDaily({ daily }: { daily: any[] }) {
         <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => v.toFixed(1)} tick={{ fontSize: 11 }} width={36} />
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any, n: any) => (n === 'ROAS' ? Number(v).toFixed(2) : money(Number(v)))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar yAxisId="l" dataKey="spend" name="Ngân sách" fill="#bbf7d0" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#0e7a48" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Line yAxisId="r" type="monotone" dataKey="roas" name="ROAS" stroke="#064e3b" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Bar yAxisId="l" dataKey="spend" name="Ngân sách" fill="#c7d2fe" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#4f46e5" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Line yAxisId="r" type="monotone" dataKey="roas" name="ROAS" stroke="#1e1b4b" strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
   );
