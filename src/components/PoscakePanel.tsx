@@ -14,10 +14,31 @@ const EXPORT_SCHEMAS = [
   },
   {
     key: 'tt' as const,
-    name: 'TikTok Ads Export',
+    name: 'TikTok Ads / GMV Max Export',
     tab: 'TikTok_Ads',
     file: '/templates/TikTok_Ads_Export.csv',
-    fields: 'Date, Company, Advertiser name, TikTok account, Campaign name, Ad group name, Ad name, Ad ID, Placement, Creative format, Product code, Creative code, Cost, Impressions, Reach, Clicks, CTR, CPC, CPM, Video views, 6-second video views, Video average play time, Likes, Comments, Profile visits, Complete payment, Complete payment value',
+    fields: 'Hỗ trợ trực tiếp file xuất TikTok GMV Max (ID chiến dịch, Theo ngày, Tên chiến dịch, Chi phí, Số lượng đơn hàng SKU, Doanh thu gộp, Đơn vị tiền tệ — tự động quy đổi USD → VNĐ 25.400đ) hoặc file TikTok Ads chuẩn.',
+  },
+  {
+    key: 'tt_live' as const,
+    name: 'TikTok Shop LIVE Export',
+    tab: 'TikTok_Live',
+    file: '',
+    fields: 'File xuất trực tiếp từ TikTok Shop LIVE Analytics (tự động bỏ qua dòng Phạm vi ngày: ...; đọc Thời gian, GMV đến từ buổi LIVE, Buổi LIVE, Lượt xem phiên LIVE, Đơn hàng SKU đã ghi nhận, Tỷ lệ nhấp, CTOR).',
+  },
+  {
+    key: 'tt_orders' as const,
+    name: 'TikTok Shop Orders Export',
+    tab: 'TikTok_Orders',
+    file: '',
+    fields: 'File xuất Đơn hàng TikTok Shop (Order ID, Order Status, Cancelation/Return Type, Seller SKU, Product Name, Quantity, Order Amount, Created Time, Province, Order Channel — tự động bỏ qua dòng mô tả cột ở hàng 2).',
+  },
+  {
+    key: 'tt_finance' as const,
+    name: 'TikTok Shop Finance Export',
+    tab: 'TikTok_Finance',
+    file: '',
+    fields: 'File xuất Giao dịch / Quyết toán TikTok Shop (ID đơn hàng/điều chỉnh, Loại giao dịch, Thời gian tạo đơn hàng, Tổng số tiền quyết toán, Tổng doanh thu, Tổng phí, Phí hoa hồng, Phí giao dịch, Voucher Xtra, Hoa hồng liên kết).',
   },
   {
     key: 'yt' as const,
@@ -61,7 +82,7 @@ export default function PoscakePanel() {
     fetch('/api/import').then((r) => r.json()).then((j) => setUploadedKeys(j.uploaded || [])).catch(() => {});
   }, []);
 
-  const handleUploadCsv = async (key: 'fb' | 'tt' | 'yt' | 'org', file?: File) => {
+  const handleUploadCsv = async (key: 'fb' | 'tt' | 'yt' | 'org' | 'tt_live' | 'tt_orders' | 'tt_finance', file?: File) => {
     if (!file) return;
     const csv = await file.text();
     const r = await fetch('/api/import', {
@@ -186,7 +207,9 @@ export default function PoscakePanel() {
                   <td style={{ fontSize: 11.5, color: '#475569', maxWidth: 480 }}>{s.fields}</td>
                   <td>
                     <div className="row" style={{ margin: 0, gap: 6 }}>
-                      <a href={s.file} download className="top-pill" style={{ textDecoration: 'none', fontSize: 12 }}>Tải CSV mẫu</a>
+                      {s.file && (
+                        <a href={s.file} download className="top-pill" style={{ textDecoration: 'none', fontSize: 12 }}>Tải CSV mẫu</a>
+                      )}
                       <label className="top-pill" style={{ cursor: 'pointer', fontSize: 12, margin: 0 }}>
                         {uploadedKeys.includes(s.key) ? 'Đã nạp CSV ✓' : 'Upload CSV'}
                         <input

@@ -17,6 +17,8 @@ interface ReportContextValue {
   orgTab: string;
   dataSource: 'sheet' | 'export';
   dateSpan: string;
+  minDate: string;
+  maxDate: string;
   rowStats: string;
   connectSheet: (urlOrId: string, tabs?: { fbTab?: string; ttTab?: string; ytTab?: string; orgTab?: string }) => void;
   resetDefaultExports: () => void;
@@ -54,6 +56,8 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const [orgTab, setOrgTab] = useState<string>('Organic_Orders');
   const [dataSource, setDataSource] = useState<'sheet' | 'export'>('sheet');
   const [dateSpan, setDateSpan] = useState<string>('');
+  const [minDate, setMinDate] = useState<string>('');
+  const [maxDate, setMaxDate] = useState<string>('');
   const [rowStats, setRowStats] = useState<string>('');
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
 
@@ -106,6 +110,8 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
         }
         setDataSource(info.source === 'sheet' ? 'sheet' : 'export');
         if (info.minDate && info.maxDate) {
+          setMinDate(info.minDate);
+          setMaxDate(info.maxDate);
           setDateSpan(`${info.minDate} → ${info.maxDate}`);
         }
         if (info.adsRows != null || info.saleRows != null) {
@@ -197,6 +203,8 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
         orgTab,
         dataSource,
         dateSpan,
+        minDate,
+        maxDate,
         rowStats,
         connectSheet,
         resetDefaultExports,

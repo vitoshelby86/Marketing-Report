@@ -24,9 +24,9 @@ const firstOfMonth = (iso: string, monthOffset = 0) => {
   return d.toISOString().slice(0, 10);
 };
 
-/** Quy đổi lựa chọn khoảng thời gian ra từ ngày - đến ngày (giờ Việt Nam). "N ngày qua" không gồm hôm nay; tuần bắt đầu từ Chủ Nhật. */
-export function resolveRange(range: string, customFrom?: string | null, customTo?: string | null) {
-  const today = todayVN(), yesterday = addDays(today, -1);
+/** Quy đổi lựa chọn khoảng thời gian ra từ ngày - đến ngày (giờ Việt Nam). Neo theo ngày dữ liệu mới nhất nếu có. */
+export function resolveRange(range: string, customFrom?: string | null, customTo?: string | null, anchor?: string, minBound?: string) {
+  const today = anchor || todayVN(), yesterday = addDays(today, -1);
   const dow = new Date(today + 'T00:00:00Z').getUTCDay();
   const weekStart = addDays(today, -dow);
   const qStart = (iso: string, offset = 0) => {
@@ -44,7 +44,7 @@ export function resolveRange(range: string, customFrom?: string | null, customTo
     case 'lastmonth': return { from: firstOfMonth(today, -1), to: addDays(firstOfMonth(today), -1) };
     case 'quarter': return { from: qStart(today), to: today };
     case 'lastquarter': return { from: qStart(today, -1), to: addDays(qStart(today), -1) };
-    case 'all': return { from: '2000-01-01', to: today };
+    case 'all': return { from: minBound || '2000-01-01', to: anchor || '2099-12-31' };
     case 'custom': return { from: customFrom || addDays(yesterday, -29), to: customTo || yesterday };
     default: return { from: addDays(yesterday, -29), to: yesterday };
   }
@@ -54,8 +54,9 @@ export function useFilters(): Filters & { set: (p: Record<string, string | null>
   const sp = useSearchParams();
   const router = useRouter();
   const path = usePathname();
+  const { minDate, maxDate } = useReportContext();
   const range = sp.get('r') || 'all';
-  const { from, to } = resolveRange(range, sp.get('f'), sp.get('t'));
+  const { from, to } = resolveRange(range, sp.get('f'), sp.get('t'), maxDate || undefined, minDate || undefined);
   const cmp = (sp.get('cmp') || '') as Filters['cmp'];
   const qs = ['r', 'f', 't', 'cmp'].filter((k) => sp.get(k)).map((k) => `${k}=${sp.get(k)}`).join('&');
   const set = (p: Record<string, string | null>) => {
@@ -96,23 +97,28 @@ function Month({ ym, from, to, picking, onPick, max }: { ym: string; from: strin
 }
 
 function DateRangePicker({ f }: { f: ReturnType<typeof useFilters> }) {
+  const { minDate, maxDate } = useReportContext();
   const [open, setOpen] = useState(false);
-  const today = todayVN();
-  const [draft, setDraft] = useState({ from: f.from, to: f.to, range: f.range });
+  const today = maxDate || todayVN();
+  const [draft, setDraft] = useState({ from: f.from, to: f.to > today ? today : f.to, range: f.range });
   const [month, setMonth] = useState(f.from.slice(0, 7) < '2000-01' ? today.slice(0, 7) : f.from.slice(0, 7));
   const [picking, setPicking] = useState(false);
   const openIt = () => {
-    setDraft({ from: f.from, to: f.to, range: f.range });
+    const safeTo = f.to === '2099-12-31' ? today : f.to;
+    setDraft({ from: f.from, to: safeTo, range: f.range });
     setMonth(f.range === 'all' ? monthShift(today.slice(0, 7), -1) : f.from.slice(0, 7));
     setPicking(false);
     setOpen(true);
   };
   const label = RANGES.find((r) => r[0] === f.range && r[0] !== 'custom')?.[1];
-  const text = f.range === 'all' ? `Tối đa (đến ${dmyFull(f.to)})` : `${dmyFull(f.from)} – ${dmyFull(f.to)}`;
+  const displayTo = f.to === '2099-12-31' ? today : f.to;
+  const text = f.range === 'all'
+    ? (minDate ? `${dmyFull(minDate)} – ${dmyFull(displayTo)}` : `Tối đa (đến ${dmyFull(displayTo)})`)
+    : `${dmyFull(f.from)} – ${dmyFull(displayTo)}`;
   const pickPreset = (k: string) => {
     if (k === 'custom') { setDraft((d) => ({ ...d, range: 'custom' })); return; }
-    const r = resolveRange(k);
-    setDraft({ from: r.from, to: r.to, range: k });
+    const r = resolveRange(k, undefined, undefined, maxDate || undefined, minDate || undefined);
+    setDraft({ from: r.from, to: r.to === '2099-12-31' ? today : r.to, range: k });
     setMonth(k === 'all' ? monthShift(today.slice(0, 7), -1) : r.from.slice(0, 7));
     setPicking(false);
   };

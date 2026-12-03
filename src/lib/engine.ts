@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseCsv, toIsoDate, toNum } from './csv';
+import { extractHour, parseCsv, toIsoDate, toNum } from './csv';
 import { PlatformId, normalizePlatform } from './platformConfig';
 
 export interface AdsRow {
@@ -80,9 +80,53 @@ export interface SaleOrder {
   is_new_customer: boolean;
 }
 
+export interface TikTokLiveRow {
+  date: string;
+  live_gmv_total: number;
+  live_gmv_direct: number;
+  live_gmv_indirect: number;
+  gpm: number;
+  sessions: number;
+  sessions_with_gmv: number;
+  items_sold: number;
+  orders: number;
+  customers: number;
+  ctr: number;
+  ctor: number;
+  views: number;
+  avg_duration_sec: number;
+}
+
+export interface TikTokFinanceRow {
+  tx_id: string;
+  tx_type: string;
+  order_date: string;
+  settlement_date: string;
+  currency: string;
+  settlement_amount: number;
+  gross_revenue: number;
+  seller_subtotal: number;
+  total_fees: number;
+  transaction_fee: number;
+  commission_fee: number;
+  shipping_actual: number;
+  shipping_platform_discount: number;
+  affiliate_commission: number;
+  shop_ads_affiliate_commission: number;
+  voucher_xtra_fee: number;
+  order_processing_fee: number;
+  flash_sale_fee: number;
+  gmv_max_voucher: number;
+  gmv_max_ads_fee: number;
+  buyer_paid: number;
+  buyer_refund: number;
+}
+
 export interface DatasetBundle {
   ads: AdsRow[];
   orders: SaleOrder[];
+  tiktokLive: TikTokLiveRow[];
+  tiktokFinance: TikTokFinanceRow[];
   source: 'sheet' | 'export';
   error?: string;
 }
@@ -92,13 +136,18 @@ export interface ExportTabConfig {
   ttTab?: string | null;
   ytTab?: string | null;
   orgTab?: string | null;
+  ttLiveTab?: string | null;
+  ttOrdersTab?: string | null;
+  ttFinanceTab?: string | null;
 }
 
 const SHEET_CACHE = new Map<string, { ts: number; bundle: DatasetBundle }>();
 const UPLOADED_CSV = new Map<string, string>();
 const CACHE_TTL_MS = 60_000;
 
-export function setUploadedExportCsv(key: 'fb' | 'tt' | 'yt' | 'org', csvText: string) {
+export type UploadExportKey = 'fb' | 'tt' | 'yt' | 'org' | 'tt_live' | 'tt_orders' | 'tt_finance';
+
+export function setUploadedExportCsv(key: UploadExportKey, csvText: string) {
   if (!csvText.trim()) UPLOADED_CSV.delete(key);
   else UPLOADED_CSV.set(key, csvText);
   SHEET_CACHE.clear();
@@ -189,30 +238,58 @@ function cleanAdId(raw: any): string {
   return s.replace(/\.0$/, '');
 }
 
+const DEFAULT_USD_TO_VND = 25400;
+
+function extractCompanyFromCampaign(camp: string): string {
+  const low = camp.toLowerCase();
+  if (low.includes('trà dược việt nam') || low.includes('tra duoc viet nam')) {
+    return 'Trà Dược Việt Nam';
+  }
+  const parts = camp.split('_').map((x) => x.trim()).filter(Boolean);
+  if (parts.length >= 3 && low.includes('gmv max')) {
+    return parts[2];
+  }
+  return 'Trà Dược Việt Nam';
+}
+
 function parsePlatformExport(rows: Record<string, string>[], platform: PlatformId): { ads: AdsRow[]; orders: SaleOrder[] } {
   const ads: AdsRow[] = [];
   const orders: SaleOrder[] = [];
   let seq = 1;
 
   for (const r of rows) {
-    const date = toIsoDate(r['reporting starts'] || r['date'] || r['day'] || r['ngày']);
-    const camp = String(r['campaign name'] || r['campaign'] || r['tên camp'] || '').trim();
+    const isTikTokGmv =
+      platform === 'tiktok' &&
+      ('theo ngày' in r ||
+        'tên chiến dịch' in r ||
+        'doanh thu gộp' in r ||
+        'số lượng đơn hàng sku' in r ||
+        'id chiến dịch' in r ||
+        'sku orders' in r ||
+        'gross revenue' in r);
+
+    const date = toIsoDate(r['reporting starts'] || r['date'] || r['day'] || r['ngày'] || r['theo ngày'] || r['by day']);
+    const camp = String(r['campaign name'] || r['campaign'] || r['tên camp'] || r['tên chiến dịch'] || '').trim();
     if (!date || !camp || isSheetError(camp)) continue;
 
+    const currency = String(r['đơn vị tiền tệ'] || r['currency'] || 'VND').trim().toUpperCase();
+    const fx = currency === 'USD' ? DEFAULT_USD_TO_VND : 1;
+
     const parsed = parseCampaignParts(camp);
-    const company = String(r['company'] || r['công ty'] || 'Santony Group').trim() || 'Santony Group';
-    const account = String(r['account name'] || r['advertiser name'] || r['account'] || r['tài khoản'] || 'Inhouse').trim();
-    const page = normalizePageName(r['page name'] || r['tiktok account'] || r['youtube channel'] || r['page']) || 'Khác';
-    const adId = cleanAdId(r['ad id'] || r['ads id'] || r['ad_id']);
+    const company = String(r['company'] || r['công ty'] || (isTikTokGmv ? extractCompanyFromCampaign(camp) : 'Santony Group')).trim() || 'Santony Group';
+    const account = String(r['account name'] || r['advertiser name'] || r['account'] || r['tài khoản'] || (isTikTokGmv ? 'TikTok GMV Max' : 'Inhouse')).trim();
+    const page = normalizePageName(r['page name'] || r['tiktok account'] || r['youtube channel'] || r['page'] || (isTikTokGmv ? 'TikTok Shop · Trà Dược VN' : '')) || 'Khác';
+    const adId = cleanAdId(r['ad id'] || r['ads id'] || r['ad_id'] || r['id chiến dịch'] || r['campaign id']);
     const adName = String(r['ad name'] || r['ad'] || '').trim();
     const ad = adName ? adName : adId ? `${camp} · #${adId.slice(-4)}` : camp;
-    const format = String(r['objective'] || r['creative format'] || r['ad format'] || r['hình thức'] || parsed.format || 'Conversion').trim();
-    const media = String(r['media type'] || r['creative format'] || r['ad format'] || parsed.media || 'Video').trim();
+    const gmvFormat = camp.toLowerCase().includes('live') ? 'LIVE GMV Max' : 'Product GMV Max';
+    const format = String(r['objective'] || r['creative format'] || r['ad format'] || r['hình thức'] || parsed.format || (isTikTokGmv ? gmvFormat : 'Conversion')).trim();
+    const media = String(r['media type'] || r['creative format'] || r['ad format'] || parsed.media || (isTikTokGmv ? 'GMV Max' : 'Video')).trim();
     const product = String(r['product code'] || parsed.product || 'Khác').trim();
     const creative = String(r['creative code'] || r['mã content'] || parsed.creative || 'Khác').trim();
-    const placement = String(r['placement'] || (platform === 'facebook' ? 'Facebook · Feed' : platform === 'tiktok' ? 'TikTok · For You Feed' : 'YouTube · In-Stream')).trim();
+    const placement = String(r['placement'] || (isTikTokGmv ? 'TikTok Shop · GMV Max' : platform === 'facebook' ? 'Facebook · Feed' : platform === 'tiktok' ? 'TikTok · For You Feed' : 'YouTube · In-Stream')).trim();
 
-    const spend = toNum(r['amount spent (vnd)'] || r['cost'] || r['spend'] || r['ngân sách']);
+    const spend = toNum(r['amount spent (vnd)'] || r['cost'] || r['spend'] || r['ngân sách'] || r['chi phí'] || r['chi phí ròng'] || r['net cost']) * fx;
     const reach = toNum(r['reach']);
     const impressions = toNum(r['impressions'] || r['hiển thị']);
     const clicks = toNum(r['link clicks'] || r['clicks'] || r['số click']);
@@ -226,8 +303,8 @@ function parsePlatformExport(rows: Record<string, string>[], platform: PlatformI
     const watchTime = toNum(r['watch time (hours)'] || r['watch_time']);
     const subscribers = toNum(r['earned subscribers'] || r['subscribers']);
 
-    const convCount = Math.round(toNum(r['purchases'] || r['complete payment'] || r['conversions']));
-    const convValue = toNum(r['purchase conversion value'] || r['complete payment value'] || r['conv. value']);
+    const convCount = Math.round(toNum(r['purchases'] || r['complete payment'] || r['conversions'] || r['số lượng đơn hàng sku'] || r['sku orders']));
+    const convValue = toNum(r['purchase conversion value'] || r['complete payment value'] || r['conv. value'] || r['doanh thu gộp'] || r['gross revenue']) * fx;
 
     ads.push({
       company,
@@ -387,6 +464,195 @@ function parseOrganicExport(rows: Record<string, string>[]): SaleOrder[] {
   return orders;
 }
 
+function pickCol(r: Record<string, string>, ...prefixes: string[]): string {
+  for (const p of prefixes) {
+    if (p in r) return r[p];
+  }
+  const keys = Object.keys(r);
+  for (const p of prefixes) {
+    const found = keys.find((k) => k === p || k.startsWith(p + ' '));
+    if (found) return r[found];
+  }
+  return '';
+}
+
+function parseTikTokLive(rows: Record<string, string>[]): TikTokLiveRow[] {
+  const out: TikTokLiveRow[] = [];
+  for (const r of rows) {
+    const dateRaw =
+      pickCol(r, 'thời gian', 'time', 'date', 'ngày') ||
+      (Object.entries(r).find(([k]) => k.includes('thời gian'))?.[1] ?? '');
+    const date = toIsoDate(dateRaw);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    out.push({
+      date,
+      live_gmv_total: toNum(pickCol(r, 'gmv đến từ buổi live (₫)', 'gmv đến từ buổi live', 'live gmv')),
+      live_gmv_direct: toNum(pickCol(r, 'gmv live (₫)', 'gmv live')),
+      live_gmv_indirect: toNum(pickCol(r, 'gmv gián tiếp của live (₫)', 'gmv gián tiếp của live')),
+      gpm: toNum(pickCol(r, 'hiển thị gpm (₫)', 'hiển thị gpm')),
+      sessions: toNum(pickCol(r, 'buổi live', 'live streams')),
+      sessions_with_gmv: toNum(pickCol(r, 'số buổi live tạo ra gmv.', 'số buổi live tạo ra gmv')),
+      items_sold: toNum(pickCol(r, 'số món bán ra ghi nhận vào buổi live')),
+      orders: toNum(pickCol(r, 'đơn hàng sku đã ghi nhận', 'sku orders')),
+      customers: toNum(pickCol(r, 'khách hàng (tìm kiếm)')),
+      ctr: toNum(pickCol(r, 'tỷ lệ nhấp (live)')),
+      ctor: toNum(pickCol(r, 'ctor (đơn hàng sku) (live)')),
+      views: toNum(pickCol(r, 'lượt xem phiên live', 'live views')),
+      avg_duration_sec: toNum(pickCol(r, 'thời lượng xem trung bình (buổi live)')),
+    });
+  }
+  return out;
+}
+
+function parseTikTokOrders(rows: Record<string, string>[]): SaleOrder[] {
+  const grouped = new Map<string, { first: Record<string, string>; rows: Record<string, string>[] }>();
+  for (const r of rows) {
+    const orderId = pickCol(r, 'order id', 'mã đơn hàng').trim();
+    if (!orderId || orderId.toLowerCase().includes('platform unique')) continue;
+    const createdRaw = pickCol(r, 'created time', 'thời gian tạo').trim();
+    const date = toIsoDate(createdRaw);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const g = grouped.get(orderId) || { first: r, rows: [] };
+    g.rows.push(r);
+    grouped.set(orderId, g);
+  }
+
+  const orders: SaleOrder[] = [];
+  for (const [orderId, { first, rows: oRows }] of grouped.entries()) {
+    const createdRaw = pickCol(first, 'created time', 'thời gian tạo').trim();
+    const date = toIsoDate(createdRaw);
+    const hour = extractHour(createdRaw);
+    const statusLow = pickCol(first, 'order status').toLowerCase().trim();
+    const cancelTypeLow = pickCol(first, 'cancelation/return type').toLowerCase().trim();
+
+    let grossSales = 0;
+    let discount = 0;
+    let skuSubtotalAfter = 0;
+    let returnedQty = 0;
+    const items: SaleOrderItem[] = [];
+
+    for (const r of oRows) {
+      const prodName = pickCol(r, 'product name').trim();
+      const sku = pickCol(r, 'seller sku', 'sku id').trim() || 'Khác';
+      const qty = Math.max(1, toNum(pickCol(r, 'quantity') || 1));
+      const retQty = toNum(pickCol(r, 'sku quantity of return'));
+      const beforeDisc = toNum(pickCol(r, 'sku subtotal before discount'));
+      const platDisc = toNum(pickCol(r, 'sku platform discount'));
+      const sellDisc = toNum(pickCol(r, 'sku seller discount'));
+      const afterDisc = toNum(pickCol(r, 'sku subtotal after discount'));
+
+      grossSales += beforeDisc;
+      discount += platDisc + sellDisc;
+      skuSubtotalAfter += afterDisc;
+      returnedQty += retQty;
+      if (prodName) {
+        items.push({ name: cleanProductName(prodName), code: sku, qty });
+      }
+    }
+
+    const orderAmount = toNum(pickCol(first, 'order amount'));
+    const refundAmount = toNum(pickCol(first, 'order refund amount'));
+    const shipping = toNum(pickCol(first, 'shipping fee after discount'));
+    const revenue = orderAmount > 0 ? orderAmount : skuSubtotalAfter;
+    const isCancelled = statusLow === 'đã hủy' || statusLow === 'cancelled' || statusLow === 'canceled' || cancelTypeLow === 'cancel';
+    const isReturned = !isCancelled && (cancelTypeLow === 'return/refund' || returnedQty > 0 || refundAmount > 0);
+
+    const province = pickCol(first, 'province').trim() || 'Khác';
+    const channel = pickCol(first, 'order channel').trim() || 'Product cards';
+    const creator = pickCol(first, 'creator handle').trim() || 'TikTok Shop';
+    const buyer = (pickCol(first, 'buyer username', 'recipient') || 'Khách TikTok').trim();
+    const phone = pickCol(first, 'phone #').trim();
+
+    orders.push({
+      order_id: orderId,
+      company: 'Trà Dược Việt Nam',
+      platform: 'tiktok',
+      date,
+      hour,
+      creator,
+      customer_name: buyer,
+      phone: phone || buyer,
+      province,
+      region: inferRegion(province),
+      source: 'TikTok Shop',
+      source_name: `TikTok Shop / ${channel}`,
+      page: 'TikTok Shop · Trà Dược VN',
+      page_id: '',
+      campaign: channel,
+      campaign_id: '',
+      ad_id: '',
+      utm_id: '',
+      cod: revenue,
+      discount,
+      shipping,
+      gross_sales: grossSales || revenue + discount,
+      revenue,
+      returned_qty: returnedQty,
+      returned_rev: refundAmount,
+      is_returned: isReturned,
+      is_cancelled: isCancelled,
+      items,
+      matched_ads: true,
+      account: 'TikTok Shop',
+      format: channel,
+      media: channel,
+      product_code: items[0]?.code || 'Khác',
+      creative: creator,
+      is_new_customer: true,
+    });
+  }
+
+  const sortedAsc = [...orders].sort((a, b) => a.date.localeCompare(b.date));
+  const seenCustomers = new Set<string>();
+  for (const o of sortedAsc) {
+    const key = (o.phone || o.customer_name || '').trim().toLowerCase();
+    if (key && key !== 'khách tiktok') {
+      if (seenCustomers.has(key)) o.is_new_customer = false;
+      else {
+        o.is_new_customer = true;
+        seenCustomers.add(key);
+      }
+    }
+  }
+  return orders;
+}
+
+function parseTikTokFinance(rows: Record<string, string>[]): TikTokFinanceRow[] {
+  const out: TikTokFinanceRow[] = [];
+  for (const r of rows) {
+    const txId = String(r['id đơn hàng/điều chỉnh'] || r['order/adjustment id'] || '').trim();
+    if (!txId) continue;
+    const orderDate = toIsoDate(r['thời gian tạo đơn hàng'] || r['order created time']);
+    const settlementDate = toIsoDate(r['thời gian quyết toán đơn hàng'] || r['order settled time']);
+    if (!orderDate && !settlementDate) continue;
+    out.push({
+      tx_id: txId,
+      tx_type: String(r['loại giao dịch'] || r['type'] || 'Đơn hàng').trim(),
+      order_date: orderDate || settlementDate,
+      settlement_date: settlementDate || orderDate,
+      currency: String(r['đơn vị tiền tệ'] || r['currency'] || 'VND').trim().toUpperCase(),
+      settlement_amount: toNum(r['tổng số tiền quyết toán'] || r['total settlement amount']),
+      gross_revenue: toNum(r['tổng doanh thu'] || r['total revenue']),
+      seller_subtotal: toNum(r['tổng phụ sau giảm giá của người bán']),
+      total_fees: toNum(r['tổng phí'] || r['total fees']),
+      transaction_fee: toNum(r['phí giao dịch'] || r['transaction fee']),
+      commission_fee: toNum(r['phí hoa hồng của tiktok shop'] || r['tiktok shop commission fee']),
+      shipping_actual: toNum(r['phí vận chuyển thực tế']),
+      shipping_platform_discount: toNum(r['chiết khấu phí vận chuyển của nền tảng']),
+      affiliate_commission: toNum(r['hoa hồng liên kết']),
+      shop_ads_affiliate_commission: toNum(r['hoa hồng liên kết quảng cáo cửa hàng']),
+      voucher_xtra_fee: toNum(r['phí dịch vụ voucher xtra']),
+      order_processing_fee: toNum(r['phí xử lý đơn hàng']),
+      flash_sale_fee: toNum(r['phí dịch vụ flash sale']),
+      gmv_max_voucher: toNum(r['voucher gmv max']),
+      gmv_max_ads_fee: toNum(r['phí quảng cáo gmv max']),
+      buyer_paid: toNum(r['khách thanh toán']),
+      buyer_refund: toNum(r['tiền hoàn của khách']),
+    });
+  }
+  return out;
+}
+
 async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<string> {
   try {
     const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
@@ -413,8 +679,14 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
   const ttTab = String(tabs?.ttTab || 'TikTok_Ads').trim() || 'TikTok_Ads';
   const ytTab = String(tabs?.ytTab || 'YouTube_Ads').trim() || 'YouTube_Ads';
   const orgTab = String(tabs?.orgTab || saleTab || 'Organic_Orders').trim() || 'Organic_Orders';
+  const ttLiveTab = String(tabs?.ttLiveTab || 'TikTok_Live').trim() || 'TikTok_Live';
+  const ttOrdersTab = String(tabs?.ttOrdersTab || 'TikTok_Orders').trim() || 'TikTok_Orders';
+  const ttFinanceTab = String(tabs?.ttFinanceTab || 'TikTok_Finance').trim() || 'TikTok_Finance';
 
-  const key = cleanId && UPLOADED_CSV.size === 0 ? `${cleanId}::${fbTab}::${ttTab}::${ytTab}::${orgTab}` : `local::${UPLOADED_CSV.size}`;
+  const key =
+    cleanId && UPLOADED_CSV.size === 0
+      ? `${cleanId}::${fbTab}::${ttTab}::${ytTab}::${orgTab}::${ttLiveTab}::${ttOrdersTab}::${ttFinanceTab}`
+      : `local::${UPLOADED_CSV.size}`;
   const cached = SHEET_CACHE.get(key);
   if (!refresh && cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     return cached.bundle;
@@ -422,15 +694,19 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
 
   try {
     let fbCsv = '', ttCsv = '', ytCsv = '', orgCsv = '';
+    let ttLiveCsv = '', ttOrdersCsv = '', ttFinanceCsv = '';
     let usedSheet = false;
     if (cleanId && UPLOADED_CSV.size === 0) {
-      [fbCsv, ttCsv, ytCsv, orgCsv] = await Promise.all([
+      [fbCsv, ttCsv, ytCsv, orgCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv] = await Promise.all([
         fetchSheetCsvOptional(cleanId, fbTab),
         fetchSheetCsvOptional(cleanId, ttTab),
         fetchSheetCsvOptional(cleanId, ytTab),
         fetchSheetCsvOptional(cleanId, orgTab),
+        fetchSheetCsvOptional(cleanId, ttLiveTab),
+        fetchSheetCsvOptional(cleanId, ttOrdersTab),
+        fetchSheetCsvOptional(cleanId, ttFinanceTab),
       ]);
-      if (fbCsv || ttCsv || ytCsv || orgCsv) {
+      if (fbCsv || ttCsv || ytCsv || orgCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv) {
         usedSheet = true;
       } else if (cleanId !== DEFAULT_DEMO_SHEET_ID) {
         throw new Error(`Không đọc được tab export nào (${fbTab}, ${ttTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy bật chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`);
@@ -441,25 +717,33 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       ttCsv = UPLOADED_CSV.get('tt') ?? readLocalTemplate('TikTok_Ads_Export.csv');
       ytCsv = UPLOADED_CSV.get('yt') ?? readLocalTemplate('YouTube_Ads_Export.csv');
       orgCsv = UPLOADED_CSV.get('org') ?? readLocalTemplate('Organic_Orders_Export.csv');
+      ttLiveCsv = UPLOADED_CSV.get('tt_live') ?? '';
+      ttOrdersCsv = UPLOADED_CSV.get('tt_orders') ?? '';
+      ttFinanceCsv = UPLOADED_CSV.get('tt_finance') ?? '';
     }
 
     const fb = fbCsv ? parsePlatformExport(parseCsv(fbCsv), 'facebook') : { ads: [], orders: [] };
     const tt = ttCsv ? parsePlatformExport(parseCsv(ttCsv), 'tiktok') : { ads: [], orders: [] };
     const yt = ytCsv ? parsePlatformExport(parseCsv(ytCsv), 'youtube') : { ads: [], orders: [] };
     const orgOrders = orgCsv ? parseOrganicExport(parseCsv(orgCsv)) : [];
+    const tiktokLive = ttLiveCsv ? parseTikTokLive(parseCsv(ttLiveCsv)) : [];
+    const ttShopOrders = ttOrdersCsv ? parseTikTokOrders(parseCsv(ttOrdersCsv)) : [];
+    const tiktokFinance = ttFinanceCsv ? parseTikTokFinance(parseCsv(ttFinanceCsv)) : [];
 
+    // Avoid double-counting: when real TikTok Shop Orders are loaded, use them instead of GMV's synthetic orders
+    const effectiveTtOrders = ttShopOrders.length > 0 ? ttShopOrders : tt.orders;
     const ads = [...fb.ads, ...tt.ads, ...yt.ads];
-    const orders = [...fb.orders, ...tt.orders, ...yt.orders, ...orgOrders];
+    const orders = [...fb.orders, ...effectiveTtOrders, ...yt.orders, ...orgOrders];
 
     if (!ads.length && !orders.length) {
       throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
     }
 
-    const bundle: DatasetBundle = { ads, orders, source: usedSheet ? 'sheet' : 'export' };
+    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, source: usedSheet ? 'sheet' : 'export' };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
-    return { ads: [], orders: [], source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
+    return { ads: [], orders: [], tiktokLive: [], tiktokFinance: [], source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
   }
 }
 
@@ -746,43 +1030,63 @@ export async function buildOverview(q: QueryParams) {
   const prv = hasPrev ? computeMetrics(prevSlice.ads, prevSlice.orders) : null;
 
   const mktCards = [
-    makeTierCard('spend', 'Chi phí ads', 'MKT', 'money', cur.spend, prv?.spend ?? null, { lowerBetter: true, neutral: true, note: 'Nguồn BC_Chung' }),
-    makeTierCard('cpo', 'CPO (chi phí/đơn)', 'MKT', 'money', cur.cpo, prv?.cpo ?? null, { lowerBetter: true, target: { good: 180000, warn: 250000 }, note: 'Chi phí ads ÷ đơn BC_Sale' }),
+    makeTierCard('spend', 'Chi phí ads', 'MKT', 'money', cur.spend, prv?.spend ?? null, { lowerBetter: true, neutral: true, note: 'Nguồn Ads Export' }),
+    makeTierCard('cpo', 'CPO (chi phí/đơn)', 'MKT', 'money', cur.cpo, prv?.cpo ?? null, { lowerBetter: true, target: { good: 180000, warn: 250000 }, note: 'Chi phí ads ÷ đơn chuyển đổi' }),
     makeTierCard('cp_rev', 'CP/DS (chi phí/doanh số)', 'MKT', 'pct', cur.cp_rev, prv?.cp_rev ?? null, { lowerBetter: true, target: { good: 30, warn: 40 }, note: 'Chi phí ads ÷ doanh số' }),
   ];
 
   if (q.platform === 'facebook') {
     mktCards.push(
       makeTierCard('roas', 'ROAS', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.8, warn: 2.2 }, note: 'Doanh số ÷ chi phí ads' }),
-      makeTierCard('cost_inbox', 'CP/Inbox', 'MKT', 'money', cur.cost_inbox, prv?.cost_inbox ?? null, { lowerBetter: true, target: { good: 45000, warn: 65000 }, note: 'Chi phí ads ÷ số inbox' }),
-      makeTierCard('cpm', 'CPM', 'MKT', 'money', cur.cpm, prv?.cpm ?? null, { lowerBetter: true, note: 'Chi phí / 1.000 hiển thị' })
     );
+    if (cur.inbox > 0 || (prv?.inbox ?? 0) > 0) {
+      mktCards.push(makeTierCard('cost_inbox', 'CP/Inbox', 'MKT', 'money', cur.cost_inbox, prv?.cost_inbox ?? null, { lowerBetter: true, target: { good: 45000, warn: 65000 }, note: 'Chi phí ads ÷ số inbox' }));
+    }
+    if (cur.impressions > 0 || (prv?.impressions ?? 0) > 0) {
+      mktCards.push(makeTierCard('cpm', 'CPM', 'MKT', 'money', cur.cpm, prv?.cpm ?? null, { lowerBetter: true, note: 'Chi phí / 1.000 hiển thị' }));
+    }
   } else if (q.platform === 'tiktok') {
     mktCards.push(
-      makeTierCard('roi', 'ROI (%)', 'MKT', 'pct', cur.roi, prv?.roi ?? null, { target: { good: 180, warn: 120 }, note: '(Doanh số − Chi phí) ÷ Chi phí' }),
-      makeTierCard('cpv', 'CPV (chi phí/view)', 'MKT', 'money', cur.cpv, prv?.cpv ?? null, { lowerBetter: true, target: { good: 110, warn: 180 }, note: 'Chi phí ads ÷ lượt xem video' }),
-      makeTierCard('vtr', 'Tỉ lệ xem 6s (VTR)', 'MKT', 'pct', cur.vtr, prv?.vtr ?? null, { target: { good: 30, warn: 20 }, note: 'Lượt xem 6s ÷ tổng lượt xem' })
+      makeTierCard('roas', 'ROAS', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.8, warn: 2.2 }, note: 'Doanh số ÷ chi phí ads' }),
+      makeTierCard('roi', 'ROI (%)', 'MKT', 'pct', cur.roi, prv?.roi ?? null, { target: { good: 180, warn: 120 }, note: '(Doanh số − Chi phí) ÷ Chi phí' })
     );
+    if (cur.views > 0 || (prv?.views ?? 0) > 0) {
+      mktCards.push(
+        makeTierCard('cpv', 'CPV (chi phí/view)', 'MKT', 'money', cur.cpv, prv?.cpv ?? null, { lowerBetter: true, target: { good: 110, warn: 180 }, note: 'Chi phí ads ÷ lượt xem video' }),
+        makeTierCard('vtr', 'Tỉ lệ xem 6s (VTR)', 'MKT', 'pct', cur.vtr, prv?.vtr ?? null, { target: { good: 30, warn: 20 }, note: 'Lượt xem 6s ÷ tổng lượt xem' })
+      );
+    }
   } else {
+    if (cur.views > 0 || (prv?.views ?? 0) > 0) {
+      mktCards.push(
+        makeTierCard('cpv', 'CPV (chi phí/lượt xem)', 'MKT', 'money', cur.cpv, prv?.cpv ?? null, { lowerBetter: true, target: { good: 420, warn: 600 }, note: 'Chi phí ads ÷ lượt xem YouTube' })
+      );
+    }
+    if (cur.impressions > 0 && cur.views > 0) {
+      mktCards.push(
+        makeTierCard('view_rate', 'View Rate (tỉ lệ xem)', 'MKT', 'pct', cur.view_rate, prv?.view_rate ?? null, { target: { good: 30, warn: 20 }, note: 'Lượt xem ÷ lượt hiển thị' })
+      );
+    }
     mktCards.push(
-      makeTierCard('cpv', 'CPV (chi phí/lượt xem)', 'MKT', 'money', cur.cpv, prv?.cpv ?? null, { lowerBetter: true, target: { good: 420, warn: 600 }, note: 'Chi phí ads ÷ lượt xem YouTube' }),
-      makeTierCard('view_rate', 'View Rate (tỉ lệ xem)', 'MKT', 'pct', cur.view_rate, prv?.view_rate ?? null, { target: { good: 30, warn: 20 }, note: 'Lượt xem ÷ lượt hiển thị' }),
       makeTierCard('roas', 'ROAS', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.5, warn: 1.9 }, note: 'Doanh số ÷ chi phí ads' })
     );
   }
 
+  const hasConvDenom = q.platform === 'facebook' ? (cur.inbox > 0 || (prv?.inbox ?? 0) > 0) : (cur.clicks > 0 || (prv?.clicks ?? 0) > 0);
   const saleCards = [
-    makeTierCard('revenue', 'Doanh số', 'Sale', 'money', cur.revenue, prv?.revenue ?? null, { note: 'Nguồn BC_Sale (đơn chốt)' }),
-    makeTierCard('orders', 'Số đơn', 'Sale', 'int', cur.orders, prv?.orders ?? null, { note: 'Tổng đơn chốt từ BC_Sale' }),
+    makeTierCard('revenue', 'Doanh số', 'Sale', 'money', cur.revenue, prv?.revenue ?? null, { note: 'Nguồn đơn hàng thực tế' }),
+    makeTierCard('orders', 'Số đơn', 'Sale', 'int', cur.orders, prv?.orders ?? null, { note: 'Tổng đơn hợp lệ' }),
     makeTierCard('aov', 'AOV (giá trị đơn TB)', 'Sale', 'money', cur.aov, prv?.aov ?? null, { target: { good: 450000, warn: 350000 }, note: 'Doanh số ÷ số đơn' }),
-    makeTierCard('close_rate', q.platform === 'facebook' ? 'Tỉ lệ chốt (Đơn/Inbox)' : 'Tỉ lệ chuyển đổi (CVR)', 'Sale', 'pct', cur.close_rate, prv?.close_rate ?? null, { target: { good: 16, warn: 11 }, note: q.platform === 'facebook' ? 'Số đơn ÷ số inbox' : 'Số đơn ÷ lượt click' }),
+    ...(hasConvDenom
+      ? [makeTierCard('close_rate', q.platform === 'facebook' ? 'Tỉ lệ chốt (Đơn/Inbox)' : 'Tỉ lệ chuyển đổi (CVR)', 'Sale', 'pct', cur.close_rate, prv?.close_rate ?? null, { target: { good: 16, warn: 11 }, note: q.platform === 'facebook' ? 'Số đơn ÷ số inbox' : 'Số đơn ÷ lượt click' })]
+      : []),
     makeTierCard('return_rate', 'Tỉ lệ hoàn', 'Sale', 'pct', cur.return_rate, prv?.return_rate ?? null, { lowerBetter: true, target: { good: 6, warn: 10 }, note: 'Đơn hoàn ÷ tổng đơn' }),
   ];
 
   const tier2 = [
     makeTierCard('cp_rev_new', 'CP/DS khách mới', 'T2', 'pct', cur.cp_rev_new, prv?.cp_rev_new ?? null, { lowerBetter: true, target: { good: 45, warn: 60 }, note: 'Toàn bộ chi phí ads ÷ doanh số khách mới' }),
     makeTierCard('aov_new', 'AOV khách mới', 'T2', 'money', cur.aov_new, prv?.aov_new ?? null, { target: { good: 420000, warn: 350000 }, note: 'Doanh số khách mới ÷ đơn khách mới' }),
-    makeTierCard('old_share', 'Tỉ trọng khách cũ / mới', 'T2', 'pct', cur.old_share, prv?.old_share ?? null, { neutral: true, note: 'Tách theo SĐT trên BC_Sale', extra: { newShare: 100 - cur.old_share } }),
+    makeTierCard('old_share', 'Tỉ trọng khách cũ / mới', 'T2', 'pct', cur.old_share, prv?.old_share ?? null, { neutral: true, note: 'Tách theo SĐT / tài khoản mua', extra: { newShare: 100 - cur.old_share } }),
   ];
 
   const byDay = new Map<string, { date: string; spend: number; revenue: number; orders: number; new_revenue: number; old_revenue: number; new_orders: number; old_orders: number; inbox: number; clicks: number }>();
@@ -861,6 +1165,40 @@ export async function buildOverview(q: QueryParams) {
 
   const channelSummary = buildChannelSummary(ds, q.company, range.from, range.to);
 
+  const inRangeDate = (d: string) => (!range.from || d >= range.from) && (!range.to || d <= range.to);
+  const liveSlice = q.platform === 'tiktok' ? ds.tiktokLive.filter((r) => inRangeDate(r.date)) : [];
+  const finSlice = q.platform === 'tiktok' ? ds.tiktokFinance.filter((r) => inRangeDate(r.order_date)) : [];
+
+  const tiktokLive = liveSlice.length > 0 ? {
+    days: liveSlice.length,
+    sessions: liveSlice.reduce((s, r) => s + r.sessions, 0),
+    sessions_with_gmv: liveSlice.reduce((s, r) => s + r.sessions_with_gmv, 0),
+    views: liveSlice.reduce((s, r) => s + r.views, 0),
+    orders: liveSlice.reduce((s, r) => s + r.orders, 0),
+    items_sold: liveSlice.reduce((s, r) => s + r.items_sold, 0),
+    live_gmv_total: liveSlice.reduce((s, r) => s + r.live_gmv_total, 0),
+    live_gmv_direct: liveSlice.reduce((s, r) => s + r.live_gmv_direct, 0),
+    live_gmv_indirect: liveSlice.reduce((s, r) => s + r.live_gmv_indirect, 0),
+    avg_ctr: liveSlice.reduce((s, r) => s + r.ctr, 0) / liveSlice.length,
+    avg_ctor: liveSlice.reduce((s, r) => s + r.ctor, 0) / liveSlice.length,
+    avg_duration_sec: liveSlice.reduce((s, r) => s + r.avg_duration_sec, 0) / liveSlice.length,
+  } : null;
+
+  const tiktokFinance = finSlice.length > 0 ? {
+    tx_count: finSlice.length,
+    gross_revenue: finSlice.reduce((s, r) => s + r.gross_revenue, 0),
+    settlement_amount: finSlice.reduce((s, r) => s + r.settlement_amount, 0),
+    total_fees: finSlice.reduce((s, r) => s + r.total_fees, 0),
+    commission_fee: finSlice.reduce((s, r) => s + r.commission_fee, 0),
+    transaction_fee: finSlice.reduce((s, r) => s + r.transaction_fee, 0),
+    voucher_xtra_fee: finSlice.reduce((s, r) => s + r.voucher_xtra_fee, 0),
+    order_processing_fee: finSlice.reduce((s, r) => s + r.order_processing_fee, 0),
+    affiliate_commission: finSlice.reduce((s, r) => s + r.affiliate_commission + r.shop_ads_affiliate_commission, 0),
+    gmv_max_ads_fee: finSlice.reduce((s, r) => s + r.gmv_max_ads_fee, 0),
+    buyer_paid: finSlice.reduce((s, r) => s + r.buyer_paid, 0),
+    buyer_refund: finSlice.reduce((s, r) => s + r.buyer_refund, 0),
+  } : null;
+
   return {
     range,
     prevRange: hasPrev ? prevRange : null,
@@ -871,6 +1209,8 @@ export async function buildOverview(q: QueryParams) {
     byPage,
     topProducts,
     ...channelSummary,
+    tiktokLive,
+    tiktokFinance,
     anomalies: [],
     split: {
       new: { revenue: cur.new_revenue, orders: cur.new_orders, aov: cur.aov_new, cp_rev: cur.cp_rev_new },

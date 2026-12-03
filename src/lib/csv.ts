@@ -46,9 +46,19 @@ export function parseCsv(text: string): Record<string, string>[] {
   if (rows.length < 2) return [];
 
   const isErrVal = (s: string) => !s || /^#(N\/A|ERROR!|VALUE!|REF!|DIV\/0!|NAME\?)$/i.test(s.trim());
-  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  let headerIdx = 0;
+  const nonEmptyCount = (r: string[]) => r.filter((c) => c.trim() !== '').length;
+  if (nonEmptyCount(rows[0]) <= 2) {
+    for (let i = 1; i < Math.min(rows.length, 6); i++) {
+      if (nonEmptyCount(rows[i]) >= 5) {
+        headerIdx = i;
+        break;
+      }
+    }
+  }
+  const headers = rows[headerIdx].map((h) => h.trim().toLowerCase());
   const out: Record<string, string>[] = [];
-  for (let r = 1; r < rows.length; r++) {
+  for (let r = headerIdx + 1; r < rows.length; r++) {
     const vals = rows[r];
     if (!vals.some((v) => v !== '')) continue;
     const obj: Record<string, string> = {};
@@ -77,6 +87,9 @@ export function toNum(v: any): number {
   if (/^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) {
     return Number(cleaned.replace(/\./g, '')) || 0;
   }
+  if (/^-?\d+,\d{1,2}$/.test(cleaned)) {
+    return Number(cleaned.replace(',', '.')) || 0;
+  }
   const normalized = cleaned.replace(/,/g, '');
   const n = Number(normalized);
   return isNaN(n) ? 0 : n;
@@ -86,10 +99,23 @@ export function toIsoDate(v: any): string {
   const s = String(v || '').trim();
   if (!s) return '';
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const ymd = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (ymd) {
+    const [, y, mo, d] = ymd;
+    return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  }
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (m) {
     const [, d, mo, y] = m;
     return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
   return s.slice(0, 10);
+}
+
+export function extractHour(v: any): number {
+  const s = String(v || '').trim();
+  const m = s.match(/\b(\d{1,2}):\d{2}(?::\d{2})?/);
+  if (!m) return -1;
+  const h = Number(m[1]);
+  return h >= 0 && h <= 23 ? h : -1;
 }

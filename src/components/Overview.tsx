@@ -114,8 +114,16 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
   const rows: any[] = data?.rows || [];
   const hasSpend = data?.hasSpend !== false;
   const hasOrders = data?.hasOrders !== false;
+  const hasInbox = rows.some((r) => (r.cur?.inbox || 0) > 0);
+  const hasCloseRate = rows.some((r) => (r.cur?.close_rate || 0) > 0);
   const OBJ = ['spend', 'cost_inbox'];
-  const metrics = MET.filter((m) => (hasOrders || OBJ.includes(m.key)) && (hasSpend || !['spend', 'cost_inbox', 'cpo', 'cp_rev', 'roas', 'close_rate'].includes(m.key)));
+  const metrics = MET.filter(
+    (m) =>
+      (hasOrders || OBJ.includes(m.key)) &&
+      (hasSpend || !['spend', 'cost_inbox', 'cpo', 'cp_rev', 'roas', 'close_rate'].includes(m.key)) &&
+      (hasInbox || m.key !== 'cost_inbox') &&
+      (hasCloseRate || m.key !== 'close_rate')
+  );
   const met = metrics.find((m) => m.key === metric) || metrics.find((m) => m.key === 'revenue') || metrics[0];
   const tableRows = useMemo(() => rows.map((r) => {
     const dl = (g: (x: any) => number) => (r.prev && g(r.prev) ? ((g(r.cur) - g(r.prev)) / Math.abs(g(r.prev))) * 100 : null);
@@ -154,7 +162,7 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
             { key: 'cost_order', label: 'CPO', fmt: (v, r) => hasSpend ? <>{int(v)}{dcell(r.d_cpo, true)}</> : '–', best: 'min' },
             { key: 'cp_rev', label: 'CP/DS', fmt: (v, r) => hasSpend ? <>{pct(v)}{dcell(r.d_cp_rev, true)}</> : '–', best: 'min' },
             { key: 'roas', label: 'ROAS', fmt: (v, r) => hasSpend ? <>{dec(v)}{dcell(r.d_roas)}</> : '–', best: 'max' },
-            { key: 'close_rate', label: 'Tỉ lệ chốt', fmt: (v) => noSpend(pct(v)), best: 'max' },
+            ...(hasCloseRate ? [{ key: 'close_rate', label: 'Tỉ lệ chốt', fmt: (v: any) => noSpend(pct(v)), best: 'max' as const }] : []),
             { key: 'aov', label: 'AOV', fmt: (v, r) => <>{int(v)}{dcell(r.d_aov)}</>, best: 'max' },
           ]} />
         </>
@@ -406,7 +414,7 @@ export default function Overview() {
                 total={{ ...totals, label: 'Tổng' }}
                 cols={[
                   { key: 'spend', label: 'Ngân sách Ads', fmt: (v) => int(v) },
-                  { key: 'inbox', label: 'Inbox', fmt: (v) => int(v) },
+                  ...(byPage.some((p) => p.inbox > 0) ? [{ key: 'inbox', label: 'Inbox', fmt: (v: any) => int(v) }] : []),
                   { key: 'orders', label: 'Số đơn', fmt: (v) => int(v) },
                   { key: 'aov', label: 'AOV', fmt: (v) => int(v), best: 'max' },
                   { key: 'revenue', label: 'Doanh thu', fmt: (v) => int(v) },
@@ -448,6 +456,35 @@ export default function Overview() {
               <Link href="/theo-camp" className="ai-cta">Xem phân tích chi tiết theo Camp →</Link>
             </Card>
           </div>
+
+          {(data.tiktokLive || data.tiktokFinance) && (
+            <div className="g2" style={{ marginTop: 14 }}>
+              {data.tiktokLive && (
+                <Card title="Hiệu suất TikTok Shop LIVE" sub={`Tổng hợp ${int(data.tiktokLive.days)} ngày phát LIVE (${int(data.tiktokLive.sessions)} buổi)`}>
+                  <ul className="kv">
+                    <li><b>GMV từ buổi LIVE</b><span>{money(data.tiktokLive.live_gmv_total)}₫</span></li>
+                    <li><b>GMV LIVE trực tiếp / gián tiếp</b><span>{money(data.tiktokLive.live_gmv_direct)}₫ · {money(data.tiktokLive.live_gmv_indirect)}₫</span></li>
+                    <li><b>Đơn hàng SKU & Số món</b><span>{int(data.tiktokLive.orders)} đơn · {int(data.tiktokLive.items_sold)} món</span></li>
+                    <li><b>Lượt xem phiên LIVE</b><span>{int(data.tiktokLive.views)} lượt ({int(data.tiktokLive.sessions_with_gmv)}/{int(data.tiktokLive.sessions)} buổi ra đơn)</span></li>
+                    <li><b>CTR & CTOR LIVE (TB)</b><span>{pct(data.tiktokLive.avg_ctr, 2)} · {pct(data.tiktokLive.avg_ctor, 2)}</span></li>
+                    <li><b>Thời lượng xem TB</b><span>{dec(data.tiktokLive.avg_duration_sec, 0)} giây</span></li>
+                  </ul>
+                </Card>
+              )}
+              {data.tiktokFinance && (
+                <Card title="Đối soát Tài chính & Quyết toán TikTok Shop" sub={`${int(data.tiktokFinance.tx_count)} giao dịch quyết toán (VND)`}>
+                  <ul className="kv">
+                    <li><b>Tổng doanh thu quyết toán</b><span>{money(data.tiktokFinance.gross_revenue)}₫</span></li>
+                    <li><b>Tổng phí sàn & dịch vụ</b><span style={{ color: '#dc2626' }}>{money(data.tiktokFinance.total_fees)}₫</span></li>
+                    <li><b>Phí hoa hồng TikTok Shop</b><span>{money(data.tiktokFinance.commission_fee)}₫</span></li>
+                    <li><b>Phí giao dịch & Xử lý đơn</b><span>{money(data.tiktokFinance.transaction_fee + data.tiktokFinance.order_processing_fee)}₫</span></li>
+                    <li><b>Voucher Xtra & Hoa hồng LK</b><span>{money(data.tiktokFinance.voucher_xtra_fee + data.tiktokFinance.affiliate_commission)}₫</span></li>
+                    <li><b>Thực nhận quyết toán (Net)</b><span style={{ color: '#059669', fontWeight: 700 }}>{money(data.tiktokFinance.settlement_amount)}₫</span></li>
+                  </ul>
+                </Card>
+              )}
+            </div>
+          )}
 
           <div id="t3" ref={t3} style={{ scrollMarginTop: 12 }}>
             <Breakdown f={f} dim={dim} setDim={setDim} cmp={cmp} />

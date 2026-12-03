@@ -41,7 +41,7 @@ export function SalesOverview() {
           ]} />
           {data.organicChannels?.length > 0 && (
             <div className="grid2">
-              <Card title="So sánh các kênh Organic" sub="Đơn không gắn QC phân tách theo nguồn đơn trên BC_Sale">
+              <Card title="So sánh các kênh Organic" sub="Đơn không gắn QC phân tách theo nguồn đơn">
                 <DataTable
                   first={{ key: 'channel', label: 'Kênh Organic' }}
                   rows={data.organicChannels}
@@ -77,8 +77,8 @@ export function SalesOverview() {
                 <Bars data={data.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0d9488' }]} />
               </Card>
             ) : (
-              <Card title="Đơn theo giờ trong ngày" sub="Sheet BC_Sale hiện chỉ lưu ngày (DD/MM/YYYY), chưa có cột giờ tạo đơn">
-                <div className="state">Chưa có dữ liệu giờ tạo đơn trên BC_Sale.</div>
+              <Card title="Đơn theo giờ trong ngày" sub="Dữ liệu hiện tại chưa có cột giờ tạo đơn">
+                <div className="state">Chưa có dữ liệu giờ tạo đơn.</div>
               </Card>
             )}
           </div>

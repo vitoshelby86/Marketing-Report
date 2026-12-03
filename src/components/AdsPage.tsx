@@ -59,9 +59,34 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
   const chartRows = [...named].sort((a, b) => b.spend - a.spend).slice(0, 12);
   const kpi = (label: string, icon: string, key: string, value: string, extra: Partial<KpiDef> = {}): KpiDef => ({ label, icon, value, cur: t?.[key], prev: p?.[key], ...extra });
 
+  const hasField = (k: string) => (t?.[k] || 0) > 0 || rows.some((r) => (r[k] || 0) > 0);
   const cols: Col[] = [
-    ...BASE_COLS,
-    ...(platform === 'tiktok' ? TT_MID_COLS : platform === 'youtube' ? YT_MID_COLS : FB_MID_COLS),
+    ...BASE_COLS.filter((c) => {
+      if (c.key === 'reach') return hasField('reach');
+      if (c.key === 'impressions' || c.key === 'cpm') return hasField('impressions');
+      if (c.key === 'link_clicks' || c.key === 'ctr' || c.key === 'cpc') return hasField('link_clicks');
+      return true;
+    }),
+    ...(platform === 'tiktok'
+      ? TT_MID_COLS.filter((c) => {
+          if (c.key === 'views' || c.key === 'cpv') return hasField('views');
+          if (c.key === 'views_6s' || c.key === 'vtr') return hasField('views_6s');
+          if (c.key === 'profile_visits') return hasField('profile_visits');
+          return true;
+        })
+      : platform === 'youtube'
+        ? YT_MID_COLS.filter((c) => {
+            if (c.key === 'views' || c.key === 'view_rate' || c.key === 'cpv') return hasField('views');
+            if (c.key === 'watch_time') return hasField('watch_time');
+            if (c.key === 'subscribers') return hasField('subscribers');
+            return true;
+          })
+        : FB_MID_COLS.filter((c) => {
+            if (c.key === 'frequency') return hasField('reach');
+            if (c.key === 'comments') return hasField('comments');
+            if (c.key === 'inbox' || c.key === 'cost_inbox' || c.key === 'inbox_rate') return hasField('inbox');
+            return true;
+          })),
     ...SALE_COLS,
   ];
 
@@ -79,23 +104,29 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
       : kpi('ROAS', '×', 'roas', dec(t.roas), { spark: 'roas' }),
     kpi('Chi phí / đơn (CPO)', '÷', 'cost_order', int(t.cost_order), { lowerBetter: true, spark: 'cost_order' }),
     kpi('AOV', 'Ø', 'aov', int(t.aov), { spark: 'aov' }),
-    kpi('CPM', '◎', 'cpm', int(t.cpm), { lowerBetter: true, spark: 'cpm' }),
-    kpi('CTR', '↗', 'ctr', pct(t.ctr, 2), { spark: 'ctr' }),
+    ...(t.impressions > 0 ? [kpi('CPM', '◎', 'cpm', int(t.cpm), { lowerBetter: true, spark: 'cpm' })] : []),
+    ...(t.link_clicks > 0 ? [kpi('CTR', '↗', 'ctr', pct(t.ctr, 2), { spark: 'ctr' })] : []),
     ...(platform === 'facebook' ? [
-      kpi('Inbox', '✉', 'inbox', int(t.inbox), { spark: 'inbox' }),
-      kpi('CP / Inbox', '₫', 'cost_inbox', int(t.cost_inbox), { lowerBetter: true, spark: 'cost_inbox' }),
-      kpi('Tỉ lệ chốt', '✓', 'close_rate', pct(t.close_rate)),
-      kpi('Tần suất', '↻', 'frequency', dec(t.frequency), { sub: `Reach ${int(t.reach)}` }),
+      ...(t.inbox > 0 ? [
+        kpi('Inbox', '✉', 'inbox', int(t.inbox), { spark: 'inbox' }),
+        kpi('CP / Inbox', '₫', 'cost_inbox', int(t.cost_inbox), { lowerBetter: true, spark: 'cost_inbox' }),
+        kpi('Tỉ lệ chốt', '✓', 'close_rate', pct(t.close_rate)),
+      ] : []),
+      ...(t.reach > 0 ? [kpi('Tần suất', '↻', 'frequency', dec(t.frequency), { sub: `Reach ${int(t.reach)}` })] : []),
     ] : platform === 'tiktok' ? [
-      kpi('Video views', '↗', 'views', int(t.views), { sub: `6s: ${int(t.views_6s)}` }),
-      kpi('VTR (6s)', '%', 'vtr', pct(t.vtr)),
-      kpi('CPV', '₫', 'cpv', int(t.cpv), { lowerBetter: true }),
-      kpi('Profile visits', '☺', 'profile_visits', int(t.profile_visits)),
+      ...(t.views > 0 ? [
+        kpi('Video views', '↗', 'views', int(t.views), { sub: `6s: ${int(t.views_6s)}` }),
+        kpi('VTR (6s)', '%', 'vtr', pct(t.vtr)),
+        kpi('CPV', '₫', 'cpv', int(t.cpv), { lowerBetter: true }),
+      ] : []),
+      ...(t.profile_visits > 0 ? [kpi('Profile visits', '☺', 'profile_visits', int(t.profile_visits))] : []),
     ] : [
-      kpi('Views', '↗', 'views', int(t.views)),
-      kpi('View rate', '%', 'view_rate', pct(t.view_rate)),
-      kpi('Avg. CPV', '₫', 'cpv', int(t.cpv), { lowerBetter: true }),
-      kpi('Watch time (h)', '↻', 'watch_time', dec(t.watch_time, 1), { sub: `${int(t.subscribers)} earned subs` }),
+      ...(t.views > 0 ? [
+        kpi('Views', '↗', 'views', int(t.views)),
+        kpi('View rate', '%', 'view_rate', pct(t.view_rate)),
+        kpi('Avg. CPV', '₫', 'cpv', int(t.cpv), { lowerBetter: true }),
+      ] : []),
+      ...(t.watch_time > 0 ? [kpi('Watch time (h)', '↻', 'watch_time', dec(t.watch_time, 1), { sub: `${int(t.subscribers)} earned subs` })] : []),
     ]),
   ] : [];
 
