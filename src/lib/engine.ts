@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { extractHour, parseCsv, parseCsvRows, toIsoDate, toNum } from './csv';
 import { PlatformId, normalizePlatform } from './platformConfig';
 
@@ -161,41 +159,22 @@ export interface DatasetBundle {
   tiktokVideoRange: { from: string; to: string } | null;
   /** Bảng thô của Sheet TikTok (đã bỏ dòng metadata), dùng cho các trang hiển thị đủ cột. */
   tiktokRaw: { gmv: Record<string, string>[]; live: Record<string, string>[]; orders: Record<string, string>[]; finance: Record<string, string>[] };
+  /** Bảng thô của các Sheet nền tảng (Facebook, YouTube, Shopee) theo khoá nguồn, ví dụ fb_ads, sp_orders. */
+  raw: Record<string, Record<string, string>[]>;
+  /** Lỗi đọc từng Sheet nền tảng (rỗng nếu đọc được). */
+  sourceErrors: Record<string, string>;
   source: 'sheet' | 'export';
   error?: string;
   tiktokError?: string;
 }
 
-export interface ExportTabConfig {
-  fbTab?: string | null;
-  ytTab?: string | null;
-  orgTab?: string | null;
-}
-
 const SHEET_CACHE = new Map<string, { ts: number; bundle: DatasetBundle }>();
-const UPLOADED_CSV = new Map<string, string>();
 const CACHE_TTL_MS = 60_000;
-
-export type UploadExportKey = 'fb' | 'yt' | 'org';
-
-export function setUploadedExportCsv(key: UploadExportKey, csvText: string) {
-  if (!csvText.trim()) UPLOADED_CSV.delete(key);
-  else UPLOADED_CSV.set(key, csvText);
-  SHEET_CACHE.clear();
-}
-
-export function clearUploadedExports() {
-  UPLOADED_CSV.clear();
-  SHEET_CACHE.clear();
-}
 
 export function clearSheetCache() {
   SHEET_CACHE.clear();
 }
 
-export function getUploadedExportKeys() {
-  return Array.from(UPLOADED_CSV.keys());
-}
 
 function isSheetError(raw: any): boolean {
   const s = String(raw || '').trim();
@@ -758,88 +737,108 @@ async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<
   }
 }
 
-function readLocalTemplate(filename: string): string {
-  const p = path.join(process.cwd(), 'public', 'templates', filename);
-  return existsSync(p) ? readFileSync(p, 'utf8') : '';
-}
 
-const DEFAULT_DEMO_SHEET_ID = '1e1XXqxK4Oq4moQXGJTjGaGgUjytASfuRxVjQqpPurcE';
+/** Mỗi nền tảng có Google Sheet riêng trên Drive. Có thể đổi bằng biến môi trường. */
+export const FACEBOOK_SHEET_ID = process.env.FACEBOOK_SHEET_ID || '1aqDF-KBbfmRUtQVFlgyP4mP7da-t0E59jV0vd1Zs008';
+export const YOUTUBE_SHEET_ID = process.env.YOUTUBE_SHEET_ID || '1mbHLpk7Bk28ezUswp3bu68fTWscHB8BrNEg6sR-62Lc';
+export const SHOPEE_SHEET_ID = process.env.SHOPEE_SHEET_ID || '1Dx4LUaLNWA8As8XaREwDKJGEr17G1TpX49isqpYE-aU';
+
+/** Khoá nguồn → Sheet + tab. */
+export const PLATFORM_SOURCES: Record<string, { sheetId: string; tab: string; platform: 'facebook' | 'youtube' | 'shopee' }> = {
+  fb_ads: { sheetId: FACEBOOK_SHEET_ID, tab: 'Facebook_Ads', platform: 'facebook' },
+  fb_orders: { sheetId: FACEBOOK_SHEET_ID, tab: 'Organic_Orders', platform: 'facebook' },
+  fb_insights: { sheetId: FACEBOOK_SHEET_ID, tab: 'Facebook_Organic_Insights', platform: 'facebook' },
+  yt_ads: { sheetId: YOUTUBE_SHEET_ID, tab: 'YouTube_Ads', platform: 'youtube' },
+  yt_insights: { sheetId: YOUTUBE_SHEET_ID, tab: 'YouTube_Organic_Insights', platform: 'youtube' },
+  yt_orders: { sheetId: YOUTUBE_SHEET_ID, tab: 'YouTube_Orders', platform: 'youtube' },
+  sp_ads: { sheetId: SHOPEE_SHEET_ID, tab: 'Shopee_Ads', platform: 'shopee' },
+  sp_orders: { sheetId: SHOPEE_SHEET_ID, tab: 'Shopee_Orders', platform: 'shopee' },
+  sp_live: { sheetId: SHOPEE_SHEET_ID, tab: 'Shopee_Live_Video', platform: 'shopee' },
+  sp_finance: { sheetId: SHOPEE_SHEET_ID, tab: 'Shopee_Finance', platform: 'shopee' },
+};
 
 /** TikTok có nguồn riêng, tách khỏi Sheet tổng: chỉ đọc từ file TikTok gốc này (4 tab GMV, Live, Orders, Finance). */
 export const TIKTOK_SHEET_ID = process.env.TIKTOK_SHEET_ID || '166VSY2Botf7WeTx-unui0Z6W43-eg7u9GceZJkLXh9Q';
 export const TIKTOK_TABS = { gmv: 'GMV', live: 'Live', orders: 'Orders', finance: 'Finance', organic: 'Organic' } as const;
 
-export async function loadDataset(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false, tabs?: ExportTabConfig): Promise<DatasetBundle> {
-  const cleanId = String(sheetId ?? DEFAULT_DEMO_SHEET_ID).trim();
-  const fbTab = String(tabs?.fbTab || adsTab || 'Facebook_Ads').trim() || 'Facebook_Ads';
-  const ytTab = String(tabs?.ytTab || 'YouTube_Ads').trim() || 'YouTube_Ads';
-  const orgTab = String(tabs?.orgTab || saleTab || 'Organic_Orders').trim() || 'Organic_Orders';
-
-  const key =
-    cleanId && UPLOADED_CSV.size === 0
-      ? `${cleanId}::${fbTab}::${ytTab}::${orgTab}`
-      : `local::${UPLOADED_CSV.size}`;
+/**
+ * Đọc toàn bộ dữ liệu từ các Google Sheet riêng của từng nền tảng (Facebook, YouTube, Shopee, TikTok).
+ * Tham số sheetId / tab cũ được giữ trong chữ ký để tương thích nhưng không còn dùng.
+ */
+export async function loadDataset(_sheetId?: string | null, _adsTab?: string | null, _saleTab?: string | null, refresh = false): Promise<DatasetBundle> {
+  const key = 'platform-sheets';
   const cached = SHEET_CACHE.get(key);
   if (!refresh && cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     return cached.bundle;
   }
 
   try {
-    let fbCsv = '', ytCsv = '', orgCsv = '';
-    let usedSheet = false;
-    // TikTok: nguồn riêng, luôn đọc từ Sheet TikTok gốc, không lẫn với Sheet tổng / file upload.
-    const ttPromise = Promise.all([
-      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.gmv),
-      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.live),
-      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.orders),
-      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.finance),
-      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.organic),
+    const srcKeys = Object.keys(PLATFORM_SOURCES);
+    const [srcCsvs, ttCsvs] = await Promise.all([
+      Promise.all(srcKeys.map((k) => fetchSheetCsvOptional(PLATFORM_SOURCES[k].sheetId, PLATFORM_SOURCES[k].tab))),
+      Promise.all([
+        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.gmv),
+        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.live),
+        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.orders),
+        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.finance),
+        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.organic),
+      ]),
     ]);
-    if (cleanId && UPLOADED_CSV.size === 0) {
-      [fbCsv, ytCsv, orgCsv] = await Promise.all([
-        fetchSheetCsvOptional(cleanId, fbTab),
-        fetchSheetCsvOptional(cleanId, ytTab),
-        fetchSheetCsvOptional(cleanId, orgTab),
-      ]);
-      if (fbCsv || ytCsv || orgCsv) {
-        usedSheet = true;
-      } else if (cleanId !== DEFAULT_DEMO_SHEET_ID) {
-        throw new Error(`Không đọc được tab export nào (${fbTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy bật chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`);
-      }
-    }
-    if (!usedSheet) {
-      fbCsv = UPLOADED_CSV.get('fb') ?? readLocalTemplate('Facebook_Ads_Export.csv');
-      ytCsv = UPLOADED_CSV.get('yt') ?? readLocalTemplate('YouTube_Ads_Export.csv');
-      orgCsv = UPLOADED_CSV.get('org') ?? readLocalTemplate('Organic_Orders_Export.csv');
-    }
-    const [ttCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv, ttOrganicCsv] = await ttPromise;
+    const csv: Record<string, string> = {};
+    const raw: Record<string, Record<string, string>[]> = {};
+    const sourceErrors: Record<string, string> = {};
+    srcKeys.forEach((k, i) => {
+      csv[k] = srcCsvs[i];
+      raw[k] = srcCsvs[i] ? parseCsv(srcCsvs[i]) : [];
+      if (!srcCsvs[i]) sourceErrors[k] = `Không đọc được tab ${PLATFORM_SOURCES[k].tab}. Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`;
+    });
+
+    const [ttCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv, ttOrganicCsv] = ttCsvs;
     const tiktokError = ttCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv || ttOrganicCsv
       ? ''
       : 'Không đọc được Google Sheet TikTok (tab GMV, Live, Orders, Finance, Organic). Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".';
 
-    const fb = fbCsv ? parsePlatformExport(parseCsv(fbCsv), 'facebook') : { ads: [], orders: [] };
+    const fb = raw.fb_ads.length ? parsePlatformExport(raw.fb_ads, 'facebook') : { ads: [], orders: [] };
+    const yt = raw.yt_ads.length ? parsePlatformExport(raw.yt_ads, 'youtube') : { ads: [], orders: [] };
     const tt = ttCsv ? parsePlatformExport(parseCsv(ttCsv), 'tiktok') : { ads: [], orders: [] };
-    const yt = ytCsv ? parsePlatformExport(parseCsv(ytCsv), 'youtube') : { ads: [], orders: [] };
-    const orgOrders = orgCsv ? parseOrganicExport(parseCsv(orgCsv)) : [];
+    const fbOrganicOrders = raw.fb_orders.length ? parseOrganicExport(raw.fb_orders) : [];
+    const ytOrganicOrders = raw.yt_orders.length ? parseOrganicExport(raw.yt_orders) : [];
     const tiktokLive = ttLiveCsv ? parseTikTokLive(parseCsv(ttLiveCsv)) : [];
     const ttShopOrders = ttOrdersCsv ? parseTikTokOrders(parseCsv(ttOrdersCsv)) : [];
     const tiktokFinance = ttFinanceCsv ? parseTikTokFinance(parseCsv(ttFinanceCsv)) : [];
     const videoParsed = ttOrganicCsv ? parseTikTokVideos(ttOrganicCsv) : { rows: [], range: null };
 
-    // Avoid double-counting: when real TikTok Shop Orders are loaded, use them instead of GMV's synthetic orders
+    // Tránh đếm trùng: khi có đơn TikTok Shop thật thì dùng thay cho đơn suy ra từ GMV Max
     const effectiveTtOrders = ttShopOrders.length > 0 ? ttShopOrders : tt.orders;
     const ads = [...fb.ads, ...tt.ads, ...yt.ads];
-    const orders = [...fb.orders, ...effectiveTtOrders, ...yt.orders, ...orgOrders];
+    const orders = [...fb.orders, ...effectiveTtOrders, ...yt.orders, ...fbOrganicOrders, ...ytOrganicOrders];
 
-    if (!ads.length && !orders.length) {
-      throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
-    }
-
-    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, tiktokVideos: videoParsed.rows, tiktokVideoRange: videoParsed.range, tiktokRaw: { gmv: ttCsv ? parseCsv(ttCsv) : [], live: ttLiveCsv ? parseCsv(ttLiveCsv) : [], orders: ttOrdersCsv ? parseCsv(ttOrdersCsv) : [], finance: ttFinanceCsv ? parseCsv(ttFinanceCsv) : [] }, source: usedSheet ? 'sheet' : 'export', tiktokError: tiktokError || undefined };
+    const bundle: DatasetBundle = {
+      ads,
+      orders,
+      tiktokLive,
+      tiktokFinance,
+      tiktokVideos: videoParsed.rows,
+      tiktokVideoRange: videoParsed.range,
+      tiktokRaw: {
+        gmv: ttCsv ? parseCsv(ttCsv) : [],
+        live: ttLiveCsv ? parseCsv(ttLiveCsv) : [],
+        orders: ttOrdersCsv ? parseCsv(ttOrdersCsv) : [],
+        finance: ttFinanceCsv ? parseCsv(ttFinanceCsv) : [],
+      },
+      raw,
+      sourceErrors,
+      source: 'sheet',
+      tiktokError: tiktokError || undefined,
+    };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
-    return { ads: [], orders: [], tiktokLive: [], tiktokFinance: [], tiktokVideos: [], tiktokVideoRange: null, tiktokRaw: { gmv: [], live: [], orders: [], finance: [] }, source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
+    return {
+      ads: [], orders: [], tiktokLive: [], tiktokFinance: [], tiktokVideos: [], tiktokVideoRange: null,
+      tiktokRaw: { gmv: [], live: [], orders: [], finance: [] }, raw: {}, sourceErrors: {},
+      source: 'sheet', error: String(err?.message || err),
+    };
   }
 }
 
