@@ -250,6 +250,44 @@ export default function Overview() {
             {execCards.map((m: any) => <ExecKpiCard key={m.key} m={m} />)}
           </div>
 
+          {data.organicVsPaid && (
+            <div className="grid2">
+              <Card title="So sánh Organic vs Paid Media" sub="Đối chiếu đơn gắn QC (Paid) và đơn không gắn QC (Organic) từ BC_Chung & BC_Sale">
+                <DataTable
+                  first={{ key: 'label', label: 'Nhóm kênh' }}
+                  rows={[data.organicVsPaid.paid, data.organicVsPaid.organic]}
+                  cols={[
+                    { key: 'spend', label: 'Chi phí Ads', fmt: (v) => int(v) },
+                    { key: 'orders', label: 'Số đơn', fmt: (v) => int(v) },
+                    { key: 'revenue', label: 'Doanh thu', fmt: (v) => int(v), best: 'max' },
+                    { key: 'aov', label: 'AOV', fmt: (v) => int(v), best: 'max' },
+                    { key: 'roas', label: 'ROAS', fmt: (v) => (v > 0 ? dec(v) : '–') },
+                    { key: 'rev_share', label: 'Tỉ trọng DT', fmt: (v) => pct(v) },
+                  ]}
+                />
+              </Card>
+              <Card title="Tỉ trọng Doanh thu & Số đơn: Organic vs Paid Media" sub="So sánh trực quan đóng góp thực tế">
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart
+                    data={[
+                      { name: 'Paid Media', revenue: data.organicVsPaid.paid.revenue, spend: data.organicVsPaid.paid.spend },
+                      { name: 'Organic', revenue: data.organicVsPaid.organic.revenue, spend: 0 },
+                    ]}
+                    margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid stroke="#eef2ef" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                    <YAxis tickFormatter={money} tick={{ fontSize: 11 }} width={86} />
+                    <Tooltip formatter={(v: any) => money(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="revenue" name="Doanh thu" fill="#0e7a48" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="spend" name="Chi phí Ads" fill="#bbf7d0" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </Card>
+            </div>
+          )}
+
           <div className="exec-row2">
             <Card title="Diễn biến hiệu suất theo ngày" sub={`${dmyFull(data.range.from)} – ${dmyFull(data.range.to)} · BC_Chung & BC_Sale`}>
               <div className="mtabs">

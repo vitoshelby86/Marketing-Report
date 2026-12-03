@@ -18,16 +18,10 @@ function NavIcon({ name }: { name: string }) {
   switch (name) {
     case 'overview':
       return <svg {...p}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>;
-    case 'campaign':
-      return <svg {...p}><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" /></svg>;
-    case 'multichannel':
-      return <svg {...p}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /><path d="M9 21V9" /></svg>;
-    case 'product':
-      return <svg {...p}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /></svg>;
-    case 'sales':
-      return <svg {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
+    case 'organic':
+      return <svg {...p}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>;
     default:
-      return <svg {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
+      return <svg {...p}><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" /></svg>;
   }
 }
 
@@ -53,48 +47,34 @@ export default function Sidebar() {
   const GROUPS: NavGroup[] = [
     { id: 'overview', label: 'Tổng quan', icon: 'overview', href: '/tong-quan' },
     {
-      id: 'campaign',
-      label: 'Báo cáo chiến dịch',
-      icon: 'campaign',
+      id: 'organic',
+      label: 'Organic',
+      icon: 'organic',
       items: [
+        ['/ban-hang', 'So sánh kênh & Bán hàng'],
+        ['/theo-nguon', 'Theo nguồn đơn'],
+        ['/san-pham', 'Theo sản phẩm'],
+        ['/tinh-thanh', 'Theo tỉnh thành'],
+        ['/khach-hang', 'Khách hàng'],
+      ],
+    },
+    {
+      id: 'paid',
+      label: 'Paid Media',
+      icon: 'paid',
+      items: [
+        ['/theo-page', platformMeta.pageLabel],
+        ['/theo-tai-khoan', 'Theo tài khoản QC'],
         ['/theo-camp', 'Theo camp'],
         ['/theo-quang-cao', 'Theo quảng cáo'],
         ['/theo-hinh-thuc', 'Theo hình thức chạy'],
         ['/theo-media', 'Theo media'],
         ['/theo-ma-media', 'Theo mã media'],
-      ],
-    },
-    {
-      id: 'multichannel',
-      label: 'Báo cáo đa kênh',
-      icon: 'multichannel',
-      items: [
-        ['/theo-tai-khoan', 'Theo tài khoản QC'],
-        ['/theo-page', platformMeta.pageLabel],
-        ['/theo-nguon', 'Theo nguồn đơn'],
-        ['/tang-truong', 'Tăng trưởng theo tháng'],
-      ],
-    },
-    {
-      id: 'product',
-      label: 'Báo cáo sản phẩm',
-      icon: 'product',
-      items: [
-        ['/san-pham', 'Theo sản phẩm'],
         ['/theo-ma-san-pham', 'Theo mã sản phẩm QC'],
+        ['/tang-truong', 'Tăng trưởng theo tháng'],
+        ['/poscake', 'Kết nối Sheets & Poscake'],
       ],
     },
-    {
-      id: 'sales',
-      label: 'Bán hàng & Khách hàng',
-      icon: 'sales',
-      items: [
-        ['/ban-hang', 'Tổng quan bán hàng'],
-        ['/tinh-thanh', 'Theo tỉnh thành'],
-        ['/khach-hang', 'Khách hàng'],
-      ],
-    },
-    { id: 'settings', label: 'Cài đặt & Kết nối', icon: 'settings', href: '/poscake' },
   ];
 
   const [open, setOpen] = useState<Record<string, boolean>>({});

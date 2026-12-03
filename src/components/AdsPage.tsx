@@ -76,6 +76,25 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
             kpi('Tỉ lệ hoàn', '↩', 'return_rate', pct(t.return_rate), { lowerBetter: true }),
           ]} />
 
+          {data.paidChannels?.length > 0 && (
+            <Card title="So sánh các kênh Paid Media" sub="Đối chiếu hiệu suất giữa Facebook Ads, TikTok Ads và YouTube Ads từ BC_Chung & BC_Sale">
+              <DataTable
+                first={{ key: 'channel', label: 'Kênh Paid Media' }}
+                rows={data.paidChannels}
+                cols={[
+                  { key: 'spend', label: 'Ngân sách', fmt: (v) => int(v) },
+                  { key: 'impressions', label: 'Hiển thị', fmt: (v) => int(v) },
+                  { key: 'clicks', label: 'Click', fmt: (v) => int(v) },
+                  { key: 'inbox', label: 'Inbox', fmt: (v) => int(v) },
+                  { key: 'orders', label: 'Đơn gắn QC', fmt: (v) => int(v), best: 'max' },
+                  { key: 'revenue', label: 'Doanh thu QC', fmt: (v) => int(v), best: 'max' },
+                  { key: 'roas', label: 'ROAS', fmt: (v) => dec(v), best: 'max' },
+                  { key: 'spend_share', label: 'Tỉ trọng CP', fmt: (v) => pct(v) },
+                ]}
+              />
+            </Card>
+          )}
+
           <div className="grid2">
             {data.series.length > 0 && (
               <Card title={`Doanh thu theo ${entity.toLowerCase()}`} sub={`Theo ${data.bucket === 'week' ? 'tuần' : 'ngày'} · mỗi đường là một ${entity.toLowerCase()}${dim === 'campaign' ? ' (top 6)' : ''}`} className="span2">

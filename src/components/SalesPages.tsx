@@ -39,6 +39,26 @@ export function SalesOverview() {
             k('Phí vận chuyển thu', '⛟', 'shipping', money(t.shipping), {}),
             k('Tỉ lệ khách quay lại', '↻', 'repeat_rate', pct(t.repeat_rate), {}),
           ]} />
+          {data.organicChannels?.length > 0 && (
+            <div className="grid2">
+              <Card title="So sánh các kênh Organic" sub="Đơn không gắn QC phân tách theo nguồn đơn trên BC_Sale">
+                <DataTable
+                  first={{ key: 'channel', label: 'Kênh Organic' }}
+                  rows={data.organicChannels}
+                  cols={[
+                    { key: 'orders', label: 'Số đơn', fmt: (v) => int(v), best: 'max' },
+                    { key: 'revenue', label: 'Doanh thu', fmt: (v) => int(v), best: 'max' },
+                    { key: 'aov', label: 'AOV', fmt: (v) => int(v), best: 'max' },
+                    { key: 'new_orders', label: 'Khách mới', fmt: (v) => int(v) },
+                    { key: 'rev_share', label: 'Tỉ trọng DT', fmt: (v) => pct(v) },
+                  ]}
+                />
+              </Card>
+              <Card title="Doanh thu theo từng kênh Organic" sub="Đối chiếu trực quan giữa các nguồn Organic">
+                <Bars data={data.organicChannels} x="channel" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
+              </Card>
+            </div>
+          )}
           <div className="grid2">
             <Card title="Doanh thu & số đơn theo ngày" className="span2">
               <Bars data={data.daily} x="date" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />

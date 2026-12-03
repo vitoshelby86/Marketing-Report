@@ -813,6 +813,8 @@ export async function buildOverview(q: QueryParams) {
     .slice(0, 5)
     .map((p) => ({ ...p, share: cur.revenue > 0 ? (p.revenue / cur.revenue) * 100 : 0 }));
 
+  const channelSummary = buildChannelSummary(ds, q.company, range.from, range.to);
+
   return {
     range,
     prevRange: hasPrev ? prevRange : null,
@@ -822,6 +824,7 @@ export async function buildOverview(q: QueryParams) {
     tier2,
     byPage,
     topProducts,
+    ...channelSummary,
     anomalies: [],
     split: {
       new: { revenue: cur.new_revenue, orders: cur.new_orders, aov: cur.aov_new, cp_rev: cur.cp_rev_new },
@@ -831,6 +834,91 @@ export async function buildOverview(q: QueryParams) {
     daily,
     factors: { adsFeePct: 0, newCustomerDays: 90 },
   };
+}
+
+function buildChannelSummary(ds: DatasetBundle, company: string, from: string, to: string) {
+  const allComp = isAllCompany(company);
+  const compLow = String(company || '').toLowerCase().trim();
+  const inRange = (d: string) => (!from || d >= from) && (!to || d <= to);
+  const allAds = ds.ads.filter((a) => (allComp || a.company.toLowerCase() === compLow) && inRange(a.date));
+  const allOrders = ds.orders.filter((o) => (allComp || o.company.toLowerCase() === compLow) && inRange(o.date));
+
+  const paidOrders = allOrders.filter((o) => o.matched_ads && !o.is_cancelled);
+  const organicOrders = allOrders.filter((o) => !o.matched_ads && !o.is_cancelled);
+
+  const paidM = computeMetrics(allAds, paidOrders, 'paid', 'Paid Media');
+  const orgM = computeMetrics([], organicOrders, 'organic', 'Organic');
+  const totalRev = paidM.revenue + orgM.revenue;
+  const totalOrders = paidM.orders + orgM.orders;
+
+  const organicVsPaid = {
+    paid: {
+      label: 'Paid Media',
+      spend: paidM.spend,
+      orders: paidM.orders,
+      revenue: paidM.revenue,
+      aov: paidM.aov,
+      roas: paidM.roas,
+      cp_rev: paidM.cp_rev,
+      rev_share: totalRev > 0 ? (paidM.revenue / totalRev) * 100 : 0,
+      order_share: totalOrders > 0 ? (paidM.orders / totalOrders) * 100 : 0,
+    },
+    organic: {
+      label: 'Organic',
+      spend: 0,
+      orders: orgM.orders,
+      revenue: orgM.revenue,
+      aov: orgM.aov,
+      roas: 0,
+      cp_rev: 0,
+      rev_share: totalRev > 0 ? (orgM.revenue / totalRev) * 100 : 0,
+      order_share: totalOrders > 0 ? (orgM.orders / totalOrders) * 100 : 0,
+    },
+  };
+
+  const platNames: Record<PlatformId, string> = { facebook: 'Facebook Ads', tiktok: 'TikTok Ads', youtube: 'YouTube Ads' };
+  const paidChannels = (['facebook', 'tiktok', 'youtube'] as PlatformId[])
+    .map((pid) => {
+      const pAds = allAds.filter((a) => a.platform === pid);
+      const pOrds = paidOrders.filter((o) => o.platform === pid);
+      if (!pAds.length && !pOrds.length) return null;
+      const m = computeMetrics(pAds, pOrds, pid, platNames[pid]);
+      return {
+        channel: platNames[pid],
+        platform: pid,
+        spend: m.spend,
+        impressions: m.impressions,
+        clicks: m.clicks,
+        inbox: m.inbox,
+        orders: m.orders,
+        revenue: m.revenue,
+        aov: m.aov,
+        roas: m.roas,
+        cp_rev: m.cp_rev,
+        spend_share: paidM.spend > 0 ? (m.spend / paidM.spend) * 100 : 0,
+      };
+    })
+    .filter(Boolean);
+
+  const orgSrcs = Array.from(new Set(organicOrders.map((o) => o.source || 'Khác')));
+  const organicChannels = orgSrcs
+    .map((src) => {
+      const sOrds = organicOrders.filter((o) => (o.source || 'Khác') === src);
+      const m = computeMetrics([], sOrds, src, src);
+      return {
+        channel: src,
+        orders: m.orders,
+        revenue: m.revenue,
+        aov: m.aov,
+        new_orders: m.new_orders,
+        old_orders: m.old_orders,
+        returned: m.returned,
+        rev_share: orgM.revenue > 0 ? (m.revenue / orgM.revenue) * 100 : 0,
+      };
+    })
+    .sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
+
+  return { organicVsPaid, paidChannels, organicChannels };
 }
 
 export async function buildAdsReport(q: QueryParams & { dim: string }) {
@@ -917,6 +1005,8 @@ export async function buildAdsReport(q: QueryParams & { dim: string }) {
     })
     .sort((a, b) => b.spend - a.spend);
 
+  const channelSummary = buildChannelSummary(ds, q.company, range.from, range.to);
+
   return {
     rows,
     totals,
@@ -928,6 +1018,7 @@ export async function buildAdsReport(q: QueryParams & { dim: string }) {
     daily,
     reachMode: 'exact',
     placement,
+    paidChannels: channelSummary.paidChannels,
   };
 }
 
@@ -1263,11 +1354,13 @@ export async function buildSalesReport(q: QueryParams & { view: string }) {
   }
 
   const returnedRevTotal = valid.reduce((s, o) => s + o.returned_rev, 0);
+  const channelSummary = buildChannelSummary(ds, q.company, range.from, range.to);
 
   return {
     totals,
     prev,
     prevRange: hasPrev ? prevRange : null,
+    organicChannels: channelSummary.organicChannels,
     daily: Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
     status: [
       { g: 'ok', c: totals.orders, revenue: totals.revenue },
