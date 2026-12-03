@@ -27,6 +27,8 @@ interface ReportContextValue {
 
 const ReportContext = createContext<ReportContextValue | null>(null);
 
+const DEFAULT_SHEET_ID = '1e1XXqxK4Oq4moQXGJTjGaGgUjytASfuRxVjQqpPurcE';
+
 export function extractSheetId(input: string): string {
   const s = String(input || '').trim();
   if (!s) return '';
@@ -45,12 +47,12 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const urlCompany = sp.get('company') || '';
 
   const [companies, setCompanies] = useState<string[]>(['Tất cả']);
-  const [sheetId, setSheetId] = useState<string>('');
+  const [sheetId, setSheetId] = useState<string>(DEFAULT_SHEET_ID);
   const [fbTab, setFbTab] = useState<string>('Facebook_Ads');
   const [ttTab, setTtTab] = useState<string>('TikTok_Ads');
   const [ytTab, setYtTab] = useState<string>('YouTube_Ads');
   const [orgTab, setOrgTab] = useState<string>('Organic_Orders');
-  const [dataSource, setDataSource] = useState<'sheet' | 'export'>('export');
+  const [dataSource, setDataSource] = useState<'sheet' | 'export'>('sheet');
   const [dateSpan, setDateSpan] = useState<string>('');
   const [rowStats, setRowStats] = useState<string>('');
   const [refreshNonce, setRefreshNonce] = useState<number>(0);

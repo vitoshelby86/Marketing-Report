@@ -405,14 +405,16 @@ function readLocalTemplate(filename: string): string {
   return existsSync(p) ? readFileSync(p, 'utf8') : '';
 }
 
+const DEFAULT_DEMO_SHEET_ID = '1e1XXqxK4Oq4moQXGJTjGaGgUjytASfuRxVjQqpPurcE';
+
 export async function loadDataset(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false, tabs?: ExportTabConfig): Promise<DatasetBundle> {
-  const cleanId = String(sheetId || '').trim();
+  const cleanId = String(sheetId ?? DEFAULT_DEMO_SHEET_ID).trim();
   const fbTab = String(tabs?.fbTab || adsTab || 'Facebook_Ads').trim() || 'Facebook_Ads';
   const ttTab = String(tabs?.ttTab || 'TikTok_Ads').trim() || 'TikTok_Ads';
   const ytTab = String(tabs?.ytTab || 'YouTube_Ads').trim() || 'YouTube_Ads';
   const orgTab = String(tabs?.orgTab || saleTab || 'Organic_Orders').trim() || 'Organic_Orders';
 
-  const key = cleanId ? `${cleanId}::${fbTab}::${ttTab}::${ytTab}::${orgTab}` : `local::${UPLOADED_CSV.size}`;
+  const key = cleanId && UPLOADED_CSV.size === 0 ? `${cleanId}::${fbTab}::${ttTab}::${ytTab}::${orgTab}` : `local::${UPLOADED_CSV.size}`;
   const cached = SHEET_CACHE.get(key);
   if (!refresh && cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     return cached.bundle;
@@ -420,17 +422,21 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
 
   try {
     let fbCsv = '', ttCsv = '', ytCsv = '', orgCsv = '';
-    if (cleanId) {
+    let usedSheet = false;
+    if (cleanId && UPLOADED_CSV.size === 0) {
       [fbCsv, ttCsv, ytCsv, orgCsv] = await Promise.all([
         fetchSheetCsvOptional(cleanId, fbTab),
         fetchSheetCsvOptional(cleanId, ttTab),
         fetchSheetCsvOptional(cleanId, ytTab),
         fetchSheetCsvOptional(cleanId, orgTab),
       ]);
-      if (!fbCsv && !ttCsv && !ytCsv && !orgCsv) {
-        throw new Error(`Không đọc được tab export nào (${fbTab}, ${ttTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy kiểm tra quyền chia sẻ công khai và tên tab.`);
+      if (fbCsv || ttCsv || ytCsv || orgCsv) {
+        usedSheet = true;
+      } else if (cleanId !== DEFAULT_DEMO_SHEET_ID) {
+        throw new Error(`Không đọc được tab export nào (${fbTab}, ${ttTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy bật chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`);
       }
-    } else {
+    }
+    if (!usedSheet) {
       fbCsv = UPLOADED_CSV.get('fb') ?? readLocalTemplate('Facebook_Ads_Export.csv');
       ttCsv = UPLOADED_CSV.get('tt') ?? readLocalTemplate('TikTok_Ads_Export.csv');
       ytCsv = UPLOADED_CSV.get('yt') ?? readLocalTemplate('YouTube_Ads_Export.csv');
@@ -449,7 +455,7 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
     }
 
-    const bundle: DatasetBundle = { ads, orders, source: cleanId ? 'sheet' : 'export' };
+    const bundle: DatasetBundle = { ads, orders, source: usedSheet ? 'sheet' : 'export' };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
