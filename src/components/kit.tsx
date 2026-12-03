@@ -293,6 +293,26 @@ export type KpiDef = {
   label: string; icon?: string; value: string; sub?: string; cur?: number; prev?: number | null; lowerBetter?: boolean; spark?: string; hero?: boolean;
 };
 
+function KpiGlyph({ icon }: { icon?: string }) {
+  const p = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  switch (icon) {
+    case '₫': return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M14.5 9a2.5 2.5 0 0 0-5 0c0 2 5 2 5 4a2.5 2.5 0 0 1-5 0M12 6v12" /></svg>;
+    case '#': return <svg {...p}><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" /></svg>;
+    case '◔': return <svg {...p}><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /><path d="M22 12A10 10 0 0 0 12 2v10z" /></svg>;
+    case '%':
+    case '％': return <svg {...p}><line x1="19" y1="5" x2="5" y2="19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></svg>;
+    case '×': return <svg {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></svg>;
+    case '÷':
+    case 'Ø': return <svg {...p}><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>;
+    case '✉': return <svg {...p}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>;
+    case '✓': return <svg {...p}><polyline points="20 6 9 17 4 12" /></svg>;
+    case '↩': return <svg {...p}><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></svg>;
+    case '☺': return <svg {...p}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
+    case '↗': return <svg {...p}><path d="M7 17L17 7" /><path d="M7 7h10v10" /></svg>;
+    default: return <svg {...p}><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" /></svg>;
+  }
+}
+
 export function KpiGrid({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
   return (
     <div className="kpis">
@@ -301,7 +321,7 @@ export function KpiGrid({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
         const good = d == null ? null : k.lowerBetter ? d < 0 : d > 0;
         return (
           <div key={k.label} className={'kpi' + (k.hero ? ' hero' : '')}>
-            <div className="kpi-top"><i>{k.icon}</i><span>{k.label}</span></div>
+            <div className="kpi-top"><i aria-hidden="true"><KpiGlyph icon={k.icon} /></i><span>{k.label}</span></div>
             <div className="kpi-val">{k.value}</div>
             {d != null && <div className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))} <small>vs kỳ trước</small></div>}
             {k.sub && d == null && <div className="kpi-sub">{k.sub}</div>}

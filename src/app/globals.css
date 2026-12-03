@@ -12,8 +12,14 @@
   --bad: #dc2626;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-size: 13.5px; -webkit-font-smoothing: antialiased; }
-a { color: var(--brand); }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-size: 13.5px; -webkit-font-smoothing: antialiased; caret-color: var(--brand); }
+::selection { background: #bbf7d0; color: #052216; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #eef2ef; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+a { color: var(--brand); text-underline-offset: 3px; }
 button, input, select { font: inherit; }
 
 /* Layout Shell */
