@@ -45,6 +45,7 @@ export function parseCsv(text: string): Record<string, string>[] {
   }
   if (rows.length < 2) return [];
 
+  const isErrVal = (s: string) => !s || /^#(N\/A|ERROR!|VALUE!|REF!|DIV\/0!|NAME\?)$/i.test(s.trim());
   const headers = rows[0].map((h) => h.trim().toLowerCase());
   const out: Record<string, string>[] = [];
   for (let r = 1; r < rows.length; r++) {
@@ -52,7 +53,11 @@ export function parseCsv(text: string): Record<string, string>[] {
     if (!vals.some((v) => v !== '')) continue;
     const obj: Record<string, string> = {};
     headers.forEach((h, idx) => {
-      if (h) obj[h] = vals[idx] ?? '';
+      if (!h) return;
+      const val = vals[idx] ?? '';
+      if (!(h in obj) || (isErrVal(obj[h]) && !isErrVal(val))) {
+        obj[h] = val;
+      }
     });
     out.push(obj);
   }

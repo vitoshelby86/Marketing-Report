@@ -6,6 +6,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { PALETTE, addDays, deltaPct, dmy, dmyFull, int, money, pct, todayVN } from './format';
+import { useReportContext } from '@/lib/context';
 
 /* ---------------- Bộ lọc ---------------- */
 export type Filters = { from: string; to: string; cmp: '' | 'prev' | 'yoy'; range: string; qs: string };
@@ -52,7 +53,7 @@ export function useFilters(): Filters & { set: (p: Record<string, string | null>
   const sp = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  const range = sp.get('r') || '30';
+  const range = sp.get('r') || 'all';
   const { from, to } = resolveRange(range, sp.get('f'), sp.get('t'));
   const cmp = (sp.get('cmp') || '') as Filters['cmp'];
   const qs = ['r', 'f', 't', 'cmp'].filter((k) => sp.get(k)).map((k) => `${k}=${sp.get(k)}`).join('&');
@@ -201,47 +202,11 @@ export function FilterBar({ f, compare = true }: { f: ReturnType<typeof useFilte
 }
 
 export function useFetch<T = any>(url: string | null) {
+  const { buildApiQuery } = useReportContext();
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [wsQuery, setWsQuery] = useState('');
-
-  useEffect(() => {
-    const readWs = () => {
-      try {
-        const sp = new URLSearchParams(window.location.search);
-        const company = sp.get('company') || 'Santony';
-        const platform = sp.get('platform') || 'facebook';
-        const sheetId = localStorage.getItem('report_mkt_sheet_id');
-        const effectiveSheetId = sheetId === null ? '1LtTZD65CJfu_heFvZtVn7JtL7DRa1Vd6Giche0hhI3M' : sheetId;
-        const adsTab = localStorage.getItem('report_mkt_ads_tab') || 'BC_Chung';
-        const saleTab = localStorage.getItem('report_mkt_sale_tab') || 'BC_Sale';
-        const q = new URLSearchParams();
-        q.set('company', company);
-        q.set('platform', platform);
-        if (effectiveSheetId) q.set('sheetId', effectiveSheetId);
-        if (adsTab) q.set('adsTab', adsTab);
-        if (saleTab) q.set('saleTab', saleTab);
-        return q.toString();
-      } catch {
-        return 'company=Santony&platform=facebook&sheetId=1LtTZD65CJfu_heFvZtVn7JtL7DRa1Vd6Giche0hhI3M&adsTab=BC_Chung&saleTab=BC_Sale';
-      }
-    };
-    setWsQuery(readWs());
-    const onStorage = () => setWsQuery(readWs());
-    const onPop = () => setWsQuery(readWs());
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('popstate', onPop);
-    const timer = window.setInterval(() => {
-      const next = readWs();
-      setWsQuery((prev) => (prev === next ? prev : next));
-    }, 500);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('popstate', onPop);
-      window.clearInterval(timer);
-    };
-  }, []);
+  const wsQuery = buildApiQuery();
 
   useEffect(() => {
     if (!url) return;

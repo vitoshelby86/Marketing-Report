@@ -5,7 +5,7 @@ import { int } from './format';
 import { extractSheetId, useReportContext } from '@/lib/context';
 
 export default function PoscakePanel() {
-  const { sheetId, adsTab, saleTab, dataSource, connectSheet, disconnectSheet } = useReportContext();
+  const { sheetId, adsTab, saleTab, connectSheet, resetDefaultSheet } = useReportContext();
 
   const [sheetInput, setSheetInput] = useState('');
   const [adsTabInput, setAdsTabInput] = useState('BC_Chung');
@@ -68,11 +68,10 @@ export default function PoscakePanel() {
     });
   };
 
-  const handleDisconnect = () => {
-    disconnectSheet();
-    setSheetInput('');
+  const handleResetDefault = () => {
+    resetDefaultSheet();
     setSheetInfo(null);
-    setSheetMsg({ ok: true, text: 'Đã ngắt kết nối Google Sheet. Hệ thống đang chạy trên bộ dữ liệu mẫu đa nền tảng.' });
+    setSheetMsg({ ok: true, text: 'Đã khôi phục kết nối Google Sheet mặc định (BC_Chung & BC_Sale).' });
   };
 
   const [form, setForm] = useState({ key: '', shop: '' });
@@ -99,9 +98,7 @@ export default function PoscakePanel() {
           <div>
             <h3>
               1. Kết nối Google Sheets (Chỉ lấy dữ liệu từ 2 sheet: BC_Chung & BC_Sale){' '}
-              <span className={'pill ' + (dataSource === 'sheet' ? 'on' : 'off')}>
-                {dataSource === 'sheet' ? 'Đang dùng Live Sheet' : 'Đang dùng Dữ liệu mẫu'}
-              </span>
+              <span className="pill on">Đang dùng Live Sheet</span>
             </h3>
             <p>
               Tool tự động khớp <b>Ads ID</b> & <b>Campaign</b> giữa sheet quảng cáo (<code>BC_Chung</code>) và sheet đơn hàng (<code>BC_Sale</code>), tách mã sản phẩm, media, mã content từ tên camp và nhận diện khách mới/cũ qua SĐT.
@@ -139,11 +136,9 @@ export default function PoscakePanel() {
           <button type="button" className="primary" disabled={sheetBusy} onClick={handleApplySheet}>
             Kết nối & Áp dụng ngay
           </button>
-          {sheetId && (
-            <button type="button" className="danger" onClick={handleDisconnect}>
-              Ngắt kết nối (Về dữ liệu mẫu)
-            </button>
-          )}
+          <button type="button" onClick={handleResetDefault}>
+            Khôi phục Sheet mặc định
+          </button>
         </div>
 
         {sheetMsg && <p className={sheetMsg.ok ? 'okbox' : 'warn'}>{sheetMsg.text}</p>}

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { parseCsv, toIsoDate, toNum } from './csv';
 import { PlatformId, normalizePlatform } from './platformConfig';
 
@@ -83,13 +81,29 @@ export interface SaleOrder {
 export interface DatasetBundle {
   ads: AdsRow[];
   orders: SaleOrder[];
-  source: 'sheet' | 'demo';
+  source: 'sheet';
   error?: string;
 }
 
 const SHEET_CACHE = new Map<string, { ts: number; bundle: DatasetBundle }>();
 const CACHE_TTL_MS = 60_000;
-let DEMO_CACHE: DatasetBundle | null = null;
+
+function isSheetError(raw: any): boolean {
+  const s = String(raw || '').trim();
+  return /^#(N\/A|ERROR!|VALUE!|REF!|DIV\/0!|NAME\?)$/i.test(s);
+}
+
+function normalizePageName(raw: any): string {
+  const s = String(raw || '').trim();
+  if (!s || isSheetError(s)) return '';
+  if (s.toLowerCase().includes('herbfree')) return 'Herbfree';
+  return s;
+}
+
+export function isAllCompany(company?: string | null): boolean {
+  const c = String(company || '').trim().toLowerCase();
+  return !c || c === 'tất cả' || c === 'all';
+}
 
 function inferRegion(province: string): string {
   const p = province.toLowerCase();
@@ -146,7 +160,7 @@ function parseCampaignParts(camp: string) {
 
 function cleanAdId(raw: any): string {
   const s = String(raw || '').trim();
-  if (!s || s === '#N/A' || s === '0') return '';
+  if (!s || s === '0' || isSheetError(s)) return '';
   return s.replace(/\.0$/, '');
 }
 
@@ -155,17 +169,18 @@ function parseBCChung(rows: Record<string, string>[]): AdsRow[] {
   for (const r of rows) {
     const date = toIsoDate(r['ngày'] || r['date'] || r['ngay']);
     const camp = String(r['tên camp'] || r['campaign'] || r['campaign name'] || '').trim();
-    if (!date || !camp) continue;
+    if (!date || !camp || isSheetError(camp)) continue;
 
     const parsed = parseCampaignParts(camp);
     const spend = toNum(r['ngân sách'] || r['spend'] || r['chi phí']);
     const reach = toNum(r['reach']);
     const freq = toNum(r['tần suất'] || r['frequency']);
     const cpm = toNum(r['cpm']);
+    const tk = String(r['tk'] || '').trim().toUpperCase();
     let impressions = toNum(r['impressions'] || r['hiển thị']);
     if (!impressions) {
       if (reach > 0 && freq > 0) impressions = Math.round(reach * freq);
-      else if (cpm > 0 && spend > 0) impressions = Math.round((spend / cpm) * 1000);
+      else if (cpm >= 1000 && tk !== 'USD' && spend > 0) impressions = Math.round((spend / cpm) * 1000);
     }
 
     const clicks = toNum(r['số click'] || r['clicks'] || r['link_clicks']);
@@ -174,20 +189,23 @@ function parseBCChung(rows: Record<string, string>[]): AdsRow[] {
     const inbox = toNum(r['số inbox'] || r['inbox']);
     const likes = toNum(r['số like'] || r['likes'] || r['reactions']);
     const adId = cleanAdId(r['ads id'] || r['ad id'] || r['ad_id']);
-    const page = String(r['page'] || r['channel'] || 'Santony').trim() || 'Santony';
-    const creative = String(r['mã content'] || r['creative'] || parsed.creative || 'Khác').trim();
+    const page = normalizePageName(r['page'] || r['channel']) || 'Khác';
+    const rawCreative = String(r['mã content'] || r['creative'] || parsed.creative || '').trim();
+    const creative = rawCreative && !isSheetError(rawCreative) ? rawCreative : 'Khác';
     const leadsPhone = toNum(r['tổng sđt'] || r['leads']);
     const sheetOrdersRev = toNum(r['doanh số']);
     const sheetRevenue = toNum(r['doanh thu']);
-    const format = String(r['hình thức'] || r['format'] || parsed.format || 'Mess').trim();
-    const account = String(r['tài khoản'] || r['account'] || 'Inhouse').trim();
-    const company = String(r['công ty'] || r['company'] || page || 'Santony').trim();
+    const rawFormat = String(r['hình thức'] || r['format'] || parsed.format || '').trim();
+    const format = rawFormat && !isSheetError(rawFormat) ? rawFormat : 'Khác';
+    const rawAccount = String(r['tài khoản'] || r['account'] || '').trim();
+    const account = rawAccount && !isSheetError(rawAccount) ? rawAccount : 'Khác';
+    const company = normalizePageName(r['công ty'] || r['company'] || page) || 'Khác';
     const platform = r['platform'] || r['nền tảng'] ? normalizePlatform(r['platform'] || r['nền tảng']) : detectPlatformFromText(`${camp} ${format}`);
 
-    const views = toNum(r['views'] || r['lượt xem']) || (parsed.media === 'Video' ? Math.round(impressions * 0.35) : 0);
-    const views6s = toNum(r['views_6s']) || Math.round(views * 0.34);
-    const profileVisits = toNum(r['profile_visits']) || Math.round(clicks * 0.18);
-    const watchTime = toNum(r['watch_time']) || Math.round(views * 0.005 * 10) / 10;
+    const views = toNum(r['views'] || r['lượt xem']);
+    const views6s = toNum(r['views_6s']);
+    const profileVisits = toNum(r['profile_visits']);
+    const watchTime = toNum(r['watch_time']);
     const subscribers = toNum(r['subscribers']);
 
     out.push({
@@ -200,9 +218,9 @@ function parseBCChung(rows: Record<string, string>[]): AdsRow[] {
       ad_id: adId,
       ad: adId ? `${camp} · #${adId.slice(-4)}` : camp,
       format,
-      media: parsed.media || 'Video',
-      product: parsed.product || '5101',
-      creative: creative || 'Khác',
+      media: parsed.media || 'Khác',
+      product: parsed.product || 'Khác',
+      creative,
       source: platform === 'facebook' ? 'Facebook' : platform === 'tiktok' ? 'TikTok' : 'YouTube',
       placement: platform === 'facebook' ? 'Facebook · Feed' : platform === 'tiktok' ? 'TikTok · For You Feed' : 'YouTube · In-Stream',
       spend,
@@ -249,7 +267,7 @@ function parseBCSale(rows: Record<string, string>[], adsRows: AdsRow[]): SaleOrd
       if (!date) continue;
 
       const hrMatch = dateRaw.match(/\b(\d{1,2}):\d{2}/);
-      const hour = hrMatch ? Number(hrMatch[1]) : (orders.length % 14) + 8;
+      const hour = hrMatch ? Number(hrMatch[1]) : -1;
 
       const creator = String(r['người tạo'] || r['creator'] || 'Hệ thống').trim();
       const customerName = String(r['khách hàng'] || r['customer'] || 'Khách lẻ').trim();
@@ -272,14 +290,15 @@ function parseBCSale(rows: Record<string, string>[], adsRows: AdsRow[]): SaleOrd
       if (srcNameRaw.includes('/')) {
         const [sPart, pPart] = srcNameRaw.split('/').map((x) => x.trim());
         source = sPart || 'Facebook';
-        pageFromSrc = pPart || '';
+        pageFromSrc = normalizePageName(pPart);
       } else if (srcNameRaw) {
         source = srcNameRaw;
       }
 
       const adId = cleanAdId(r['ad id'] || r['ad_id']);
       const utmId = cleanAdId(r['utm id'] || r['utm_id']);
-      const campName = String(r['campaign name'] || '').trim();
+      const rawCampName = String(r['campaign name'] || '').trim();
+      const campName = isSheetError(rawCampName) ? '' : rawCampName;
       const campId = cleanAdId(r['campaign id']);
 
       const matched = (adId && byAdId.get(adId)) || (utmId && byAdId.get(utmId)) || (campName && byCamp.get(campName.toLowerCase())) || null;
@@ -287,7 +306,7 @@ function parseBCSale(rows: Record<string, string>[], adsRows: AdsRow[]): SaleOrd
       const platform = matched ? matched.platform : detectPlatformFromText(`${source} ${campName}`);
       const prodCode = matched?.product || extractProductCodeFromText(prodRaw);
       const company = matched?.company || pageFromSrc || defaultCompany;
-      const page = matched?.page || pageFromSrc || adsRows[0]?.page || 'Santony';
+      const page = matched?.page || pageFromSrc || 'Khác';
 
       const isReturned = returnedQty > 0 || returnedRev > 0;
       const isCancelled = revenue === 0 && grossSales === 0 && !isReturned;
@@ -401,9 +420,9 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
 export async function getWorkspaceInfo(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false) {
   const ds = await loadDataset(sheetId, adsTab, saleTab, refresh);
   const compSet = new Set<string>();
-  ds.ads.forEach((a) => a.company && compSet.add(a.company));
-  ds.orders.forEach((o) => o.company && compSet.add(o.company));
-  const companies = Array.from(compSet);
+  ds.ads.forEach((a) => a.company && a.company !== 'Khác' && compSet.add(a.company));
+  ds.orders.forEach((o) => o.company && o.company !== 'Khác' && compSet.add(o.company));
+  const companies = ['Tất cả', ...Array.from(compSet)];
 
   const platSet = new Set<PlatformId>();
   ds.ads.forEach((a) => platSet.add(a.platform));
@@ -412,7 +431,7 @@ export async function getWorkspaceInfo(sheetId?: string | null, adsTab?: string 
 
   const dates = [...ds.ads.map((a) => a.date), ...ds.orders.map((o) => o.date)].filter(Boolean).sort();
   return {
-    companies: companies.length ? companies : ['Santony'],
+    companies,
     platforms: platforms.length ? platforms : ['facebook'],
     source: ds.source,
     adsRows: ds.ads.length,
@@ -437,17 +456,18 @@ function shiftYearIso(iso: string, years: number) {
 
 export function getPeriodBounds(allDates: string[], from: string, to: string, cmp: string) {
   const sorted = [...allDates].filter(Boolean).sort();
-  const effFrom = from <= '2000-01-02' && sorted.length ? sorted[0] : from;
-  const effTo = sorted.length && (!to || to > sorted[sorted.length - 1]) ? sorted[sorted.length - 1] : to;
-  const start = effFrom && effTo ? (effFrom <= effTo ? effFrom : effTo) : sorted[0] || from;
-  const end = effTo || sorted[sorted.length - 1] || to;
+  const isAll = !from || from <= '2000-01-02';
+  const start = isAll ? (sorted[0] || from) : from;
+  const end = isAll ? (sorted[sorted.length - 1] || to) : (to || sorted[sorted.length - 1] || from);
 
   const days = Math.max(1, Math.round((+new Date(end + 'T00:00:00Z') - +new Date(start + 'T00:00:00Z')) / 86400000) + 1);
   let prevRange: { from: string; to: string } | null = null;
-  if (cmp === 'yoy') {
-    prevRange = { from: shiftYearIso(start, -1), to: shiftYearIso(end, -1) };
-  } else if (cmp === 'prev') {
-    prevRange = { from: addDaysIso(start, -days), to: addDaysIso(start, -1) };
+  if (!isAll) {
+    if (cmp === 'yoy') {
+      prevRange = { from: shiftYearIso(start, -1), to: shiftYearIso(end, -1) };
+    } else if (cmp === 'prev') {
+      prevRange = { from: addDaysIso(start, -days), to: addDaysIso(start, -1) };
+    }
   }
   return { range: { from: start, to: end }, prevRange };
 }
@@ -654,11 +674,10 @@ export interface QueryParams {
 }
 
 function filterData(ds: DatasetBundle, company: string, platform: PlatformId, from: string, to: string) {
+  const allComp = isAllCompany(company);
   const compLow = String(company || '').toLowerCase().trim();
-  const byCompAds = compLow ? ds.ads.filter((a) => a.company.toLowerCase() === compLow && a.platform === platform) : ds.ads.filter((a) => a.platform === platform);
-  const byCompOrders = compLow ? ds.orders.filter((o) => o.company.toLowerCase() === compLow && o.platform === platform) : ds.orders.filter((o) => o.platform === platform);
-  const baseAds = byCompAds.length ? byCompAds : ds.ads.filter((a) => a.platform === platform);
-  const baseOrders = byCompOrders.length ? byCompOrders : ds.orders.filter((o) => o.platform === platform);
+  const baseAds = ds.ads.filter((a) => a.platform === platform && (allComp || a.company.toLowerCase() === compLow));
+  const baseOrders = ds.orders.filter((o) => o.platform === platform && (allComp || o.company.toLowerCase() === compLow));
   const ads = baseAds.filter((a) => (!from || a.date >= from) && (!to || a.date <= to));
   const orders = baseOrders.filter((o) => (!from || o.date >= from) && (!to || o.date <= to));
   return { ads, orders };
@@ -666,15 +685,11 @@ function filterData(ds: DatasetBundle, company: string, platform: PlatformId, fr
 
 export async function buildOverview(q: QueryParams) {
   const ds = await loadDataset(q.sheetId, q.adsTab, q.saleTab, q.refresh);
+  const allComp = isAllCompany(q.company);
   const compLow = q.company.toLowerCase();
-  const platAds = ds.ads.filter((a) => a.platform === q.platform);
-  const platOrders = ds.orders.filter((o) => o.platform === q.platform);
-  const cAds = compLow ? platAds.filter((a) => a.company.toLowerCase() === compLow) : platAds;
-  const cOrders = compLow ? platOrders.filter((o) => o.company.toLowerCase() === compLow) : platOrders;
-  const allDates = [
-    ...(cAds.length ? cAds : platAds).map((a) => a.date),
-    ...(cOrders.length ? cOrders : platOrders).map((o) => o.date),
-  ];
+  const cAds = ds.ads.filter((a) => a.platform === q.platform && (allComp || a.company.toLowerCase() === compLow));
+  const cOrders = ds.orders.filter((o) => o.platform === q.platform && (allComp || o.company.toLowerCase() === compLow));
+  const allDates = [...cAds.map((a) => a.date), ...cOrders.map((o) => o.date)];
   const { range, prevRange } = getPeriodBounds(allDates, q.from, q.to, q.cmp || 'prev');
 
   const curSlice = filterData(ds, q.company, q.platform, range.from, range.to);
@@ -758,15 +773,11 @@ export async function buildOverview(q: QueryParams) {
 
 export async function buildAdsReport(q: QueryParams & { dim: string }) {
   const ds = await loadDataset(q.sheetId, q.adsTab, q.saleTab, q.refresh);
+  const allComp = isAllCompany(q.company);
   const compLow = q.company.toLowerCase();
-  const platAds = ds.ads.filter((a) => a.platform === q.platform);
-  const platOrders = ds.orders.filter((o) => o.platform === q.platform);
-  const cAds = compLow ? platAds.filter((a) => a.company.toLowerCase() === compLow) : platAds;
-  const cOrders = compLow ? platOrders.filter((o) => o.company.toLowerCase() === compLow) : platOrders;
-  const allDates = [
-    ...(cAds.length ? cAds : platAds).map((a) => a.date),
-    ...(cOrders.length ? cOrders : platOrders).map((o) => o.date),
-  ];
+  const cAds = ds.ads.filter((a) => a.platform === q.platform && (allComp || a.company.toLowerCase() === compLow));
+  const cOrders = ds.orders.filter((o) => o.platform === q.platform && (allComp || o.company.toLowerCase() === compLow));
+  const allDates = [...cAds.map((a) => a.date), ...cOrders.map((o) => o.date)];
   const { range, prevRange } = getPeriodBounds(allDates, q.from, q.to, q.cmp || '');
 
   const curSlice = filterData(ds, q.company, q.platform, range.from, range.to);
@@ -860,9 +871,10 @@ export async function buildAdsReport(q: QueryParams & { dim: string }) {
 
 export async function buildGrowthReport(q: Omit<QueryParams, 'from' | 'to' | 'cmp'>) {
   const ds = await loadDataset(q.sheetId, q.adsTab, q.saleTab, q.refresh);
+  const allComp = isAllCompany(q.company);
   const compLow = q.company.toLowerCase();
-  const ads = ds.ads.filter((a) => a.company.toLowerCase() === compLow && a.platform === q.platform);
-  const orders = ds.orders.filter((o) => o.company.toLowerCase() === compLow && o.platform === q.platform);
+  const ads = ds.ads.filter((a) => a.platform === q.platform && (allComp || a.company.toLowerCase() === compLow));
+  const orders = ds.orders.filter((o) => o.platform === q.platform && (allComp || o.company.toLowerCase() === compLow));
 
   const months = Array.from(new Set([...ads.map((a) => a.date.slice(0, 7)), ...orders.map((o) => o.date.slice(0, 7))])).sort();
   const out: any[] = [];
@@ -889,15 +901,11 @@ export async function buildGrowthReport(q: Omit<QueryParams, 'from' | 'to' | 'cm
 
 export async function buildBreakdownReport(q: QueryParams & { dim: string }) {
   const ds = await loadDataset(q.sheetId, q.adsTab, q.saleTab, q.refresh);
+  const allComp = isAllCompany(q.company);
   const compLow = q.company.toLowerCase();
-  const platAds = ds.ads.filter((a) => a.platform === q.platform);
-  const platOrders = ds.orders.filter((o) => o.platform === q.platform);
-  const cAds = compLow ? platAds.filter((a) => a.company.toLowerCase() === compLow) : platAds;
-  const cOrders = compLow ? platOrders.filter((o) => o.company.toLowerCase() === compLow) : platOrders;
-  const allDates = [
-    ...(cAds.length ? cAds : platAds).map((a) => a.date),
-    ...(cOrders.length ? cOrders : platOrders).map((o) => o.date),
-  ];
+  const cAds = ds.ads.filter((a) => a.platform === q.platform && (allComp || a.company.toLowerCase() === compLow));
+  const cOrders = ds.orders.filter((o) => o.platform === q.platform && (allComp || o.company.toLowerCase() === compLow));
+  const allDates = [...cAds.map((a) => a.date), ...cOrders.map((o) => o.date)];
   const { range, prevRange } = getPeriodBounds(allDates, q.from, q.to, q.cmp || '');
 
   const curSlice = filterData(ds, q.company, q.platform, range.from, range.to);
@@ -931,7 +939,7 @@ export async function buildBreakdownReport(q: QueryParams & { dim: string }) {
       case 'source': return o.source;
       case 'campaign': return o.campaign;
       case 'region': return o.region;
-      case 'hour': return `${String(o.hour).padStart(2, '0')}h`;
+      case 'hour': return o.hour >= 0 ? `${String(o.hour).padStart(2, '0')}h` : '';
       case 'category': return o.items[0]?.code || 'Khác';
       default: return o.region;
     }
@@ -983,13 +991,12 @@ export async function buildBreakdownReport(q: QueryParams & { dim: string }) {
 
 export async function buildSalesReport(q: QueryParams & { view: string }) {
   const ds = await loadDataset(q.sheetId, q.adsTab, q.saleTab, q.refresh);
+  const allComp = isAllCompany(q.company);
   const compLow = q.company.toLowerCase();
-  const platOrdersAll = ds.orders.filter((o) => o.platform === q.platform);
-  const compOrdersAll = compLow ? platOrdersAll.filter((o) => o.company.toLowerCase() === compLow) : platOrdersAll;
-  const allDates = (compOrdersAll.length ? compOrdersAll : platOrdersAll).map((o) => o.date);
+  const baseSales = ds.orders.filter((o) => o.platform === q.platform && (allComp || o.company.toLowerCase() === compLow));
+  const allDates = baseSales.map((o) => o.date);
   const { range, prevRange } = getPeriodBounds(allDates, q.from, q.to, q.cmp || '');
 
-  const baseSales = compOrdersAll.length ? compOrdersAll : platOrdersAll;
   const curOrders = baseSales.filter((o) => (!range.from || o.date >= range.from) && (!range.to || o.date <= range.to));
   const prevOrders = prevRange
     ? baseSales.filter((o) => (!prevRange.from || o.date >= prevRange.from) && (!prevRange.to || o.date <= prevRange.to))
@@ -1005,10 +1012,12 @@ export async function buildSalesReport(q: QueryParams & { view: string }) {
     const discount = valid.reduce((s, o) => s + o.discount, 0);
     const shipping = valid.reduce((s, o) => s + o.shipping, 0);
     const items = valid.reduce((s, o) => s + o.items.reduce((acc, it) => acc + it.qty, 0), 0);
-    const phoneSet = new Set(valid.map((o) => o.phone.replace(/\D/g, '')).filter(Boolean));
-    const customers = Math.max(phoneSet.size, valid.length ? Math.round(valid.length * 0.92) : 0);
-    const new_customers = valid.filter((o) => o.is_new_customer).length;
-    const returning_customers = Math.max(0, customers - new_customers);
+    const custKey = (o: SaleOrder) => o.phone.replace(/\D/g, '') || o.customer_name || o.order_id;
+    const allCustSet = new Set(valid.map(custKey));
+    const returningCustSet = new Set(valid.filter((o) => !o.is_new_customer).map(custKey));
+    const customers = allCustSet.size;
+    const returning_customers = returningCustSet.size;
+    const new_customers = Math.max(0, customers - returning_customers);
     const total_orders = valid.length + cancelled;
     return {
       orders: valid.length,
@@ -1184,10 +1193,14 @@ export async function buildSalesReport(q: QueryParams & { view: string }) {
     wd.orders += 1; wd.revenue += o.revenue;
     wdMap.set(w, wd);
 
-    const hr = hrMap.get(o.hour) || { h: o.hour, orders: 0 };
-    hr.orders += 1;
-    hrMap.set(o.hour, hr);
+    if (o.hour >= 0) {
+      const hr = hrMap.get(o.hour) || { h: o.hour, orders: 0 };
+      hr.orders += 1;
+      hrMap.set(o.hour, hr);
+    }
   }
+
+  const returnedRevTotal = valid.reduce((s, o) => s + o.returned_rev, 0);
 
   return {
     totals,
@@ -1196,8 +1209,8 @@ export async function buildSalesReport(q: QueryParams & { view: string }) {
     daily: Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
     status: [
       { g: 'ok', c: totals.orders, revenue: totals.revenue },
-      { g: 'cancel', c: totals.cancelled, revenue: Math.round(totals.cancelled * totals.aov) },
-      { g: 'return', c: totals.returned, revenue: Math.round(totals.returned * totals.aov) },
+      { g: 'cancel', c: totals.cancelled, revenue: 0 },
+      { g: 'return', c: totals.returned, revenue: returnedRevTotal },
     ],
     byPage: Array.from(pageMap.values()).sort((a, b) => b.revenue - a.revenue),
     weekday: [1, 2, 3, 4, 5, 6, 7].map((w) => wdMap.get(w) || { w, orders: 0, revenue: 0 }),

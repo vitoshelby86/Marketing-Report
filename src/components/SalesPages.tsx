@@ -52,9 +52,15 @@ export function SalesOverview() {
             <Card title="Đơn theo thứ trong tuần">
               <Bars data={data.weekday.map((w: any) => ({ ...w, name: WD[w.w] }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#c8102e' }]} />
             </Card>
-            <Card title="Đơn theo giờ trong ngày" sub="Giờ Việt Nam · gợi ý khung giờ chạy quảng cáo">
-              <Bars data={data.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#2563eb' }]} />
-            </Card>
+            {data.hour?.length > 0 ? (
+              <Card title="Đơn theo giờ trong ngày" sub="Giờ Việt Nam · gợi ý khung giờ chạy quảng cáo">
+                <Bars data={data.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#2563eb' }]} />
+              </Card>
+            ) : (
+              <Card title="Đơn theo giờ trong ngày" sub="Sheet BC_Sale hiện chỉ lưu ngày (DD/MM/YYYY), chưa có cột giờ tạo đơn">
+                <div className="state">Chưa có dữ liệu giờ tạo đơn trên BC_Sale.</div>
+              </Card>
+            )}
           </div>
           <Card title="Hiệu quả theo nhân viên MKT / sale" sub="Theo nhân viên phụ trách đơn">
             <DataTable first={{ key: 'label', label: 'Nhân viên' }} rows={data.byMarketer} cols={[

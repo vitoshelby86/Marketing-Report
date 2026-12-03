@@ -101,10 +101,10 @@ export default function Sidebar() {
 
       <div className="side-foot">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span className={'dot ' + (dataSource === 'sheet' ? 'good' : 'warn')} />
-          <b>{dataSource === 'sheet' ? 'BC_Chung + BC_Sale' : 'Dữ liệu mẫu đa kênh'}</b>
+          <span className="dot good" />
+          <b>Live Sheet · BC_Chung + BC_Sale</b>
         </div>
-        <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Không giới hạn 90 ngày')}</span>
+        <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang đồng bộ 2 sheet…')}</span>
       </div>
     </aside>
   );

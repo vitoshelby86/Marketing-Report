@@ -7,7 +7,7 @@ const DIMS = ['account', 'media', 'product', 'creative', 'page', 'campaign', 'fo
 
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
-  const company = p.get('company') || 'Santony';
+  const company = p.get('company') || 'Tất cả';
   const platform = normalizePlatform(p.get('platform'));
   const sheetId = p.get('sheetId');
   const adsTab = p.get('adsTab');
@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
     dim,
     company,
     platform,
-    from: p.get('from') || '2026-04-01',
-    to: p.get('to') || '2026-11-24',
+    from: p.get('from') || '2000-01-01',
+    to: p.get('to') || '',
     cmp: p.get('cmp') || '',
     sheetId,
     adsTab,

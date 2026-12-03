@@ -13,11 +13,11 @@ interface ReportContextValue {
   sheetId: string;
   adsTab: string;
   saleTab: string;
-  dataSource: 'sheet' | 'demo';
+  dataSource: 'sheet';
   dateSpan: string;
   rowStats: string;
   connectSheet: (urlOrId: string, adsTabName?: string, saleTabName?: string) => void;
-  disconnectSheet: () => void;
+  resetDefaultSheet: () => void;
   refreshNonce: number;
   triggerRefresh: () => void;
   buildApiQuery: (extra?: Record<string, string>) => string;
@@ -44,11 +44,11 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const platform = normalizePlatform(sp.get('platform'));
   const urlCompany = sp.get('company') || '';
 
-  const [companies, setCompanies] = useState<string[]>(['Santony']);
+  const [companies, setCompanies] = useState<string[]>(['Tất cả']);
   const [sheetId, setSheetId] = useState<string>(DEFAULT_SHEET_ID);
   const [adsTab, setAdsTab] = useState<string>('BC_Chung');
   const [saleTab, setSaleTab] = useState<string>('BC_Sale');
-  const [dataSource, setDataSource] = useState<'sheet' | 'demo'>('sheet');
+  const dataSource: 'sheet' = 'sheet';
   const [dateSpan, setDateSpan] = useState<string>('');
   const [rowStats, setRowStats] = useState<string>('');
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
@@ -58,7 +58,7 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
       const savedId = localStorage.getItem('report_mkt_sheet_id');
       const savedAds = localStorage.getItem('report_mkt_ads_tab');
       const savedSale = localStorage.getItem('report_mkt_sale_tab');
-      if (savedId !== null) setSheetId(savedId);
+      if (savedId) setSheetId(savedId);
       if (savedAds) setAdsTab(savedAds);
       if (savedSale) setSaleTab(savedSale);
     } catch {}
@@ -92,11 +92,10 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
         if (!alive) return;
         if (Array.isArray(info.companies) && info.companies.length > 0) {
           setCompanies(info.companies);
-          if (!urlCompany || !info.companies.includes(urlCompany)) {
+          if (urlCompany && !info.companies.includes(urlCompany)) {
             setParam('company', info.companies[0]);
           }
         }
-        setDataSource(info.source === 'sheet' ? 'sheet' : 'demo');
         if (info.minDate && info.maxDate) {
           setDateSpan(`${info.minDate} → ${info.maxDate}`);
         }
@@ -110,8 +109,8 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
     };
   }, [sheetId, adsTab, saleTab, refreshNonce]);
 
-  const company = urlCompany || companies[0] || 'Santony';
-  const setCompany = (c: string) => setParam('company', c);
+  const company = urlCompany || companies[0] || 'Tất cả';
+  const setCompany = (c: string) => setParam('company', c === 'Tất cả' ? '' : c);
   const setPlatform = (p: PlatformId) => setParam('platform', p);
 
   const connectSheet = (urlOrId: string, adsTabName = 'BC_Chung', saleTabName = 'BC_Sale') => {
@@ -129,11 +128,14 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
     setRefreshNonce((n) => n + 1);
   };
 
-  const disconnectSheet = () => {
-    setSheetId('');
-    setDataSource('demo');
+  const resetDefaultSheet = () => {
+    setSheetId(DEFAULT_SHEET_ID);
+    setAdsTab('BC_Chung');
+    setSaleTab('BC_Sale');
     try {
-      localStorage.setItem('report_mkt_sheet_id', '');
+      localStorage.removeItem('report_mkt_sheet_id');
+      localStorage.removeItem('report_mkt_ads_tab');
+      localStorage.removeItem('report_mkt_sale_tab');
     } catch {}
     setRefreshNonce((n) => n + 1);
   };
@@ -173,7 +175,7 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
         dateSpan,
         rowStats,
         connectSheet,
-        disconnectSheet,
+        resetDefaultSheet,
         refreshNonce,
         triggerRefresh,
         buildApiQuery,

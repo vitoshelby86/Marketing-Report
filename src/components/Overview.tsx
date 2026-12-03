@@ -35,16 +35,18 @@ function T1Card({ m }: { m: any }) {
   );
 }
 
-const TABS: [string, string][] = [['account', 'Tài khoản QC'], ['region', 'Vùng miền'], ['gender', 'Giới tính'], ['age', 'Độ tuổi'], ['category', 'Loại sản phẩm'], ['page', 'Page'], ['format', 'Hình thức chạy'], ['media', 'Media'], ['product', 'Mã sản phẩm'], ['creative', 'Mã media'], ['source', 'Nguồn đơn'], ['campaign', 'Camp'], ['hour', 'Khung giờ'], ['device', 'Thiết bị']];
+const TABS: [string, string][] = [['account', 'Tài khoản QC'], ['region', 'Vùng miền'], ['category', 'Loại sản phẩm'], ['page', 'Page'], ['format', 'Hình thức chạy'], ['media', 'Media'], ['product', 'Mã sản phẩm'], ['creative', 'Mã media'], ['source', 'Nguồn đơn'], ['campaign', 'Camp']];
 const SRC_NOTE: Record<string, string> = {
-  region: 'Chi phí và doanh số theo vùng miền (dữ liệu mẫu).',
-  gender: 'Chi phí và doanh số theo giới tính (dữ liệu mẫu).',
-  age: 'Chi phí và doanh số theo độ tuổi (dữ liệu mẫu).',
-  category: 'Doanh số, đơn và chi phí theo loại sản phẩm (dữ liệu mẫu).',
-  hour: 'Chi phí và doanh số theo khung giờ trong ngày (dữ liệu mẫu).',
-  device: 'Chi phí theo thiết bị (dữ liệu mẫu, không có doanh số theo thiết bị).',
-  account: 'Chi phí theo tài khoản quảng cáo; doanh số của các đơn gắn được vào camp thuộc tài khoản đó (đơn không gắn camp nằm ở dòng “Không gắn QC”).',
-  page: 'Chi phí theo page (camp), doanh số theo page của đơn.', format: 'Hình thức chạy lấy từ tên camp (Purchase, Mess, Mess Sale...).', media: 'Media lấy từ tên camp (Video, Hình ảnh).', product: 'Mã sản phẩm lấy từ tên camp.', creative: 'Mã media (creative) lấy từ tên camp, ví dụ V001.', source: 'Nguồn đơn trên Poscake; toàn bộ chi phí Meta tính vào Facebook.', campaign: 'Theo camp quảng cáo.',
+  region: 'Doanh số và số đơn theo vùng miền từ cột Tỉnh/Thành phố trên BC_Sale (không gắn chi phí quảng cáo theo vùng).',
+  category: 'Doanh số và số đơn theo mã sản phẩm chính của đơn hàng trên BC_Sale.',
+  account: 'Chi phí theo tài khoản quảng cáo (BC_Chung); doanh số của các đơn gắn được vào camp thuộc tài khoản đó (đơn không gắn camp nằm ở dòng “Không gắn QC”).',
+  page: 'Chi phí theo page (BC_Chung), doanh số theo page của đơn (BC_Sale).',
+  format: 'Hình thức chạy lấy từ cột Hình thức / tên camp trên BC_Chung (Purchase, Mess, Mess sale...).',
+  media: 'Media lấy từ tên camp trên BC_Chung (Video, Hình ảnh).',
+  product: 'Mã sản phẩm lấy từ tên camp (BC_Chung) và tên sản phẩm (BC_Sale).',
+  creative: 'Mã media (creative) lấy từ cột Mã content / tên camp trên BC_Chung, ví dụ V001.',
+  source: 'Nguồn đơn trên BC_Sale; chi phí quảng cáo tính theo nền tảng trên BC_Chung.',
+  campaign: 'Theo camp quảng cáo trên BC_Chung và đơn khớp Ad Id / Campaign từ BC_Sale.',
 };
 const MET: { key: string; label: string; unit: string; get: (r: any) => number; lowerBetter?: boolean }[] = [
   { key: 'spend', label: 'Chi phí', unit: 'money', get: (r) => r.spend },
