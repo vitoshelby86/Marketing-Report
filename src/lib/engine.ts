@@ -158,6 +158,10 @@ export function clearUploadedExports() {
   SHEET_CACHE.clear();
 }
 
+export function clearSheetCache() {
+  SHEET_CACHE.clear();
+}
+
 export function getUploadedExportKeys() {
   return Array.from(UPLOADED_CSV.keys());
 }

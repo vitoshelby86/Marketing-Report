@@ -69,6 +69,9 @@ export default function PoscakePanel() {
   const [sheetInfo, setSheetInfo] = useState<any>(null);
   const [uploadMsg, setUploadMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [uploadedKeys, setUploadedKeys] = useState<string[]>([]);
+  const [writer, setWriter] = useState<{ on: boolean; name?: string; id?: string; error?: string } | null>(null);
+  const [syncMode, setSyncMode] = useState<'merge' | 'replace'>('merge');
+  const [busyKey, setBusyKey] = useState<string>('');
 
   useEffect(() => {
     if (sheetId) setSheetInput(`https://docs.google.com/spreadsheets/d/${sheetId}/edit`);
@@ -79,24 +82,56 @@ export default function PoscakePanel() {
   }, [sheetId, fbTab, ttTab, ytTab, orgTab]);
 
   useEffect(() => {
-    fetch('/api/import').then((r) => r.json()).then((j) => setUploadedKeys(j.uploaded || [])).catch(() => {});
+    fetch('/api/import')
+      .then((r) => r.json())
+      .then((j) => {
+        setUploadedKeys(j.uploaded || []);
+        setWriter({ on: !!j.writer, name: j.writerSheet?.name, id: j.writerSheet?.spreadsheetId, error: j.writerError || '' });
+      })
+      .catch(() => setWriter({ on: false }));
   }, []);
 
   const handleUploadCsv = async (key: 'fb' | 'tt' | 'yt' | 'org' | 'tt_live' | 'tt_orders' | 'tt_finance', file?: File) => {
     if (!file) return;
-    const csv = await file.text();
-    const r = await fetch('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ platform: key, csv }),
-    }).then((x) => x.json());
-    if (!r.ok) {
-      setUploadMsg({ ok: false, text: r.message || 'Lỗi đọc file CSV' });
-      return;
+    if (writer?.on && syncMode === 'replace') {
+      const tab = EXPORT_SCHEMAS.find((s) => s.key === key)?.tab;
+      if (!window.confirm(`Thay toàn bộ dữ liệu tab ${tab} bằng file ${file.name}? Tab cũ sẽ được sao lưu thành _bak_${tab}.`)) return;
     }
-    setUploadedKeys(r.uploaded || []);
-    setUploadMsg({ ok: true, text: `Đã nạp file ${file.name} (${int(r.info?.adsRows)} dòng Ads · ${int(r.info?.saleRows)} đơn).` });
-    triggerRefresh();
+    setBusyKey(key);
+    setUploadMsg(null);
+    try {
+      const csv = await file.text();
+      const r = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: key, csv, mode: syncMode, sheetId }),
+      }).then((x) => x.json());
+      if (!r.ok) {
+        setUploadMsg({ ok: false, text: r.message || 'Lỗi đọc file CSV' });
+        return;
+      }
+      setUploadedKeys(r.uploaded || []);
+      if (r.savedToSheet) {
+        const st = r.stats;
+        const range = st.firstKey === st.lastKey ? st.firstKey : `${st.firstKey} → ${st.lastKey}`;
+        const detail =
+          r.mode === 'replace'
+            ? `thay toàn bộ tab bằng ${int(st.addedRows)} dòng`
+            : `thêm ${int(st.addedRows)} dòng, thay ${int(st.replacedRows)} dòng cũ trùng ${st.keyLabel}, giữ ${int(st.keptRows)} dòng khác`;
+        const skipped = st.skippedRows > 0 ? ` Bỏ qua ${int(st.skippedRows)} dòng không có ${st.keyLabel} hợp lệ.` : '';
+        setUploadMsg({
+          ok: true,
+          text: `Đã ghi ${file.name} vào tab ${r.tab} (${r.sheetName}): ${detail}. Phạm vi ${st.keyLabel}: ${range}.${skipped} Bản sao lưu: ${r.backupTab}.`,
+        });
+      } else {
+        setUploadMsg({ ok: true, text: `Đã nạp tạm file ${file.name} (${int(r.info?.adsRows)} dòng Ads · ${int(r.info?.saleRows)} đơn). Chưa lưu vào Google Sheet.` });
+      }
+      triggerRefresh();
+    } catch (e: any) {
+      setUploadMsg({ ok: false, text: String(e?.message || e) });
+    } finally {
+      setBusyKey('');
+    }
   };
 
   const handleClearUploads = async () => {
@@ -189,6 +224,30 @@ export default function PoscakePanel() {
           </div>
         </header>
 
+        {writer && (
+          writer.on && !writer.error ? (
+            <div className="row wrap" style={{ marginBottom: 12, alignItems: 'center' }}>
+              <p className="okbox" style={{ margin: 0 }}>
+                File upload được ghi thẳng vào Google Sheet <b>{writer.name}</b>
+                {writer.id && sheetId && writer.id !== sheetId ? ' (khác Sheet dashboard đang đọc, việc ghi sẽ bị chặn)' : ''}.
+              </p>
+              <label>
+                Cách ghi{' '}
+                <select value={syncMode} onChange={(e) => setSyncMode(e.target.value as 'merge' | 'replace')}>
+                  <option value="merge">Cập nhật: thay các ngày / mã đơn có trong file, giữ phần còn lại</option>
+                  <option value="replace">Thay toàn bộ tab bằng file mới</option>
+                </select>
+              </label>
+            </div>
+          ) : (
+            <p className="warn" style={{ marginBottom: 12 }}>
+              {writer.on
+                ? `Không kết nối được Apps Script ghi Sheet: ${writer.error}`
+                : 'Chưa bật ghi vào Google Sheet: file upload chỉ được nạp tạm và mất khi khởi động lại server. Cài Apps Script theo hướng dẫn apps-script/README.md rồi đặt SHEET_WRITER_URL và SHEET_WRITER_TOKEN.'}
+            </p>
+          )
+        )}
+
         <div className="tablewrap" style={{ marginBottom: 12 }}>
           <table className="mini">
             <thead>
@@ -211,12 +270,16 @@ export default function PoscakePanel() {
                         <a href={s.file} download className="top-pill" style={{ textDecoration: 'none', fontSize: 12 }}>Tải CSV mẫu</a>
                       )}
                       <label className="top-pill" style={{ cursor: 'pointer', fontSize: 12, margin: 0 }}>
-                        {uploadedKeys.includes(s.key) ? 'Đã nạp CSV ✓' : 'Upload CSV'}
+                        {busyKey === s.key ? 'Đang ghi…' : uploadedKeys.includes(s.key) ? 'Đã nạp CSV ✓' : writer?.on ? 'Upload & ghi Sheet' : 'Upload CSV'}
                         <input
                           type="file"
                           accept=".csv,text/csv"
                           style={{ display: 'none' }}
-                          onChange={(e) => handleUploadCsv(s.key, e.target.files?.[0])}
+                          disabled={!!busyKey}
+                          onChange={(e) => {
+                            handleUploadCsv(s.key, e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
                         />
                       </label>
                     </div>

@@ -1,4 +1,4 @@
-export function parseCsv(text: string): Record<string, string>[] {
+export function parseCsvRows(text: string): string[][] {
   const clean = text.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [];
@@ -43,19 +43,26 @@ export function parseCsv(text: string): Record<string, string>[] {
     row.push(field.trim());
     rows.push(row);
   }
+  return rows;
+}
+
+/** Index of the real header row: skips leading metadata rows such as "Phạm vi ngày: ...". */
+export function findHeaderIdx(rows: string[][]): number {
+  const nonEmptyCount = (r: string[]) => r.filter((c) => c.trim() !== '').length;
+  if (rows.length && nonEmptyCount(rows[0]) <= 2) {
+    for (let i = 1; i < Math.min(rows.length, 6); i++) {
+      if (nonEmptyCount(rows[i]) >= 5) return i;
+    }
+  }
+  return 0;
+}
+
+export function parseCsv(text: string): Record<string, string>[] {
+  const rows = parseCsvRows(text);
   if (rows.length < 2) return [];
 
   const isErrVal = (s: string) => !s || /^#(N\/A|ERROR!|VALUE!|REF!|DIV\/0!|NAME\?)$/i.test(s.trim());
-  let headerIdx = 0;
-  const nonEmptyCount = (r: string[]) => r.filter((c) => c.trim() !== '').length;
-  if (nonEmptyCount(rows[0]) <= 2) {
-    for (let i = 1; i < Math.min(rows.length, 6); i++) {
-      if (nonEmptyCount(rows[i]) >= 5) {
-        headerIdx = i;
-        break;
-      }
-    }
-  }
+  const headerIdx = findHeaderIdx(rows);
   const headers = rows[headerIdx].map((h) => h.trim().toLowerCase());
   const out: Record<string, string>[] = [];
   for (let r = headerIdx + 1; r < rows.length; r++) {
