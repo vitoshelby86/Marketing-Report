@@ -7,8 +7,6 @@ import {
 } from 'recharts';
 import { Card, DataTable, PageShell, State, useFetch, useFilters } from './kit';
 import { PALETTE, dec, dmy, dmyFull, int, money, pct } from './format';
-import { useReportContext } from '@/lib/context';
-import { PLATFORM_META, PlatformId } from '@/lib/platformConfig';
 
 const fmtUnit = (unit: string, v: number) =>
   v == null || isNaN(v) ? '–' : unit === 'pct' ? pct(v) : unit === 'x' ? dec(v) : int(v);
@@ -210,7 +208,6 @@ function MiniDonutCard({ title, data, valueKey, centerVal, centerLbl, unit = 'mo
 
 export default function Overview() {
   const f = useFilters();
-  const { company, setCompany, companies, platform, setPlatform } = useReportContext();
   const cmp = f.cmp === 'yoy' ? 'yoy' : 'prev';
   const { data, loading, error } = useFetch<any>(`/api/report/overview?from=${f.from}&to=${f.to}&cmp=${cmp}`);
   const [dim, setDim] = useState('page');
@@ -223,7 +220,6 @@ export default function Overview() {
   const topProducts: any[] = data?.topProducts || [];
   const empty = data && !data.hasPrev && !t1.some((m: any) => m.value);
   const activeDaily = DAILY_METRICS.find((m) => m.key === dailyKey) || DAILY_METRICS[0];
-  const platforms: PlatformId[] = ['facebook', 'tiktok', 'youtube'];
 
   const execCards = useMemo(() => {
     if (!t1.length) return [];
@@ -236,24 +232,14 @@ export default function Overview() {
 
   return (
     <PageShell crumbs={['Performance Marketing', 'Báo cáo tổng quan']} title="Báo cáo Performance Marketing" f={f} compare={false}>
-      <div className="channel-bar">
-        {platforms.map((pid) => {
-          const m = PLATFORM_META[pid];
-          return (
-            <button key={pid} type="button" className={'ch-pill' + (platform === pid ? ' on' : '')} onClick={() => setPlatform(pid)}>
-              <span className="ch-dot" style={{ background: platform === pid ? '#34d399' : m.primaryColor }} />
-              {m.name}
-            </button>
-          );
-        })}
-        <span className="ch-sep" />
-        <select className="ch-sel" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Chọn workspace">
-          {companies.map((c) => <option key={c} value={c}>Workspace: {c}</option>)}
-        </select>
-        <select className="ch-sel" value={cmp} onChange={(e) => f.set({ cmp: e.target.value })} aria-label="Kỳ so sánh">
-          <option value="prev">So sánh: Kỳ liền trước</option>
-          <option value="yoy">So sánh: Cùng kỳ năm trước</option>
-        </select>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <label>
+          So sánh với
+          <select value={cmp} onChange={(e) => f.set({ cmp: e.target.value })} style={{ width: 'auto' }}>
+            <option value="prev">Kỳ liền trước</option>
+            <option value="yoy">Cùng kỳ năm trước</option>
+          </select>
+        </label>
       </div>
 
       <State loading={loading} error={error} empty={!!empty} />

@@ -7,6 +7,7 @@ import {
 } from 'recharts';
 import { PALETTE, addDays, deltaPct, dmy, dmyFull, int, money, pct, todayVN } from './format';
 import { useReportContext } from '@/lib/context';
+import { PLATFORM_META, PlatformId } from '@/lib/platformConfig';
 
 /* ---------------- Bộ lọc ---------------- */
 export type Filters = { from: string; to: string; cmp: '' | 'prev' | 'yoy'; range: string; qs: string };
@@ -244,7 +245,8 @@ const QUICK_RANGES: [string, string][] = [
 ];
 
 export function PageShell({ crumbs, title, children, f, compare }: { crumbs: string[]; title: string; children: React.ReactNode; f?: ReturnType<typeof useFilters>; compare?: boolean }) {
-  const { company, platformMeta, triggerRefresh } = useReportContext();
+  const { company, setCompany, companies, platform, setPlatform, platformMeta, triggerRefresh } = useReportContext();
+  const platforms: PlatformId[] = ['facebook', 'tiktok', 'youtube'];
   return (
     <div className="page">
       <div className="topbar">
@@ -276,6 +278,21 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
         )}
       </div>
       {f && <FilterBar f={f} compare={compare} />}
+      <div className="channel-bar">
+        {platforms.map((pid) => {
+          const m = PLATFORM_META[pid];
+          return (
+            <button key={pid} type="button" className={'ch-pill' + (platform === pid ? ' on' : '')} onClick={() => setPlatform(pid)}>
+              <span className="ch-dot" style={{ background: platform === pid ? '#34d399' : m.primaryColor }} />
+              {m.name}
+            </button>
+          );
+        })}
+        <span className="ch-sep" />
+        <select className="ch-sel" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Chọn workspace">
+          {companies.map((c) => <option key={c} value={c}>Workspace: {c}</option>)}
+        </select>
+      </div>
       {children}
     </div>
   );
