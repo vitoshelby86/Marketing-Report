@@ -294,6 +294,7 @@ export default function PoscakePanel() {
               <tr><td><b>Quảng cáo GMV Max</b></td><td><code>GMV</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Chi phí, doanh thu gộp, đơn hàng SKU (tiền USD tự quy đổi sang VNĐ 25.400đ).</td></tr>
               <tr><td><b>TikTok Shop LIVE</b></td><td><code>Live</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>GMV, lượt xem, đơn hàng, CTR và CTOR theo ngày.</td></tr>
               <tr><td><b>Đơn hàng TikTok Shop</b></td><td><code>Orders</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Đơn gộp theo Order ID, trạng thái, tỉnh thành, kênh đơn.</td></tr>
+              <tr><td><b>Video Organic</b></td><td><code>Organic</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Hiệu suất từng video: lượt xem, tương tác, nhấp sản phẩm, đơn và GMV từ video.</td></tr>
               <tr><td><b>Tài chính / Quyết toán</b></td><td><code>Finance</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Doanh thu, phí sàn và số tiền quyết toán theo đơn.</td></tr>
             </tbody>
           </table>

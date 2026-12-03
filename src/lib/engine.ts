@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { extractHour, parseCsv, toIsoDate, toNum } from './csv';
+import { extractHour, parseCsv, parseCsvRows, toIsoDate, toNum } from './csv';
 import { PlatformId, normalizePlatform } from './platformConfig';
 
 export interface AdsRow {
@@ -122,11 +122,43 @@ export interface TikTokFinanceRow {
   buyer_refund: number;
 }
 
+export interface TikTokVideoRow {
+  creator: string;
+  video_id: string;
+  title: string;
+  published: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  new_followers: number;
+  clicks_to_live: number;
+  product_impressions: number;
+  product_clicks: number;
+  orders: number;
+  orders_direct: number;
+  orders_indirect: number;
+  items: number;
+  items_direct: number;
+  items_indirect: number;
+  gmv: number;
+  gmv_direct: number;
+  gmv_indirect: number;
+  gpm: number;
+  ctr: number;
+  click_to_live_rate: number;
+  completion_rate: number;
+  ctor: number;
+  diagnosis: string;
+}
+
 export interface DatasetBundle {
   ads: AdsRow[];
   orders: SaleOrder[];
   tiktokLive: TikTokLiveRow[];
   tiktokFinance: TikTokFinanceRow[];
+  tiktokVideos: TikTokVideoRow[];
+  tiktokVideoRange: { from: string; to: string } | null;
   source: 'sheet' | 'export';
   error?: string;
   tiktokError?: string;
@@ -654,6 +686,63 @@ function parseTikTokFinance(rows: Record<string, string>[]): TikTokFinanceRow[] 
   return out;
 }
 
+/** Lấy giá trị cột theo tên; header đầu tiên của file TikTok có thể kèm dòng metadata "Phạm vi ngày" nên so khớp theo phần đuôi. */
+function colByName(r: Record<string, string>, ...names: string[]): string {
+  const keys = Object.keys(r);
+  for (const n of names) {
+    if (n in r) return r[n];
+  }
+  for (const n of names) {
+    const k = keys.find((x) => x.replace(/\s+/g, ' ').trim().endsWith(n));
+    if (k) return r[k];
+  }
+  return '';
+}
+
+function parseTikTokVideos(csv: string): { rows: TikTokVideoRow[]; range: { from: string; to: string } | null } {
+  const raw = parseCsvRows(csv);
+  const first = String(raw[0]?.[0] ?? '');
+  const rm = first.match(/(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/);
+  const range = rm ? { from: rm[1], to: rm[2] } : null;
+  const rows: TikTokVideoRow[] = [];
+  const seen = new Set<string>();
+  for (const r of parseCsv(csv)) {
+    const videoId = colByName(r, 'id video').trim();
+    if (!videoId || seen.has(videoId)) continue;
+    seen.add(videoId);
+    rows.push({
+      creator: colByName(r, 'tên nhà sáng tạo').trim() || 'Không rõ',
+      video_id: videoId,
+      title: colByName(r, 'thông tin video').trim(),
+      published: toIsoDate(colByName(r, 'thời gian')),
+      views: toNum(colByName(r, 'vv')),
+      likes: toNum(colByName(r, 'lượt thích')),
+      comments: toNum(colByName(r, 'bình luận')),
+      shares: toNum(colByName(r, 'lượt chia sẻ')),
+      new_followers: toNum(colByName(r, 'người theo dõi mới')),
+      clicks_to_live: toNum(colByName(r, 'lượt nhấp từ video đến live')),
+      product_impressions: toNum(colByName(r, 'lượt hiển thị sản phẩm')),
+      product_clicks: toNum(colByName(r, 'lượt nhấp sản phẩm')),
+      orders: toNum(colByName(r, 'đơn hàng sku đã ghi nhận')),
+      orders_direct: toNum(colByName(r, 'đơn hàng sku từ video')),
+      orders_indirect: toNum(colByName(r, 'đơn hàng sku gián tiếp từ video')),
+      items: toNum(colByName(r, 'số món bán ra ghi nhận vào video')),
+      items_direct: toNum(colByName(r, 'số món bán ra từ video')),
+      items_indirect: toNum(colByName(r, 'số món bán ra gián tiếp từ video')),
+      gmv: toNum(colByName(r, 'gmv đến từ video (₫)')),
+      gmv_direct: toNum(colByName(r, 'gmv video (₫)')),
+      gmv_indirect: toNum(colByName(r, 'gmv gián tiếp của video (₫)')),
+      gpm: toNum(colByName(r, 'gpm (₫)')),
+      ctr: toNum(colByName(r, 'tỷ lệ nhấp (video)')),
+      click_to_live_rate: toNum(colByName(r, 'tỷ lệ nhấp từ video đến live')),
+      completion_rate: toNum(colByName(r, 'tỷ lệ xem hết video')),
+      ctor: toNum(colByName(r, 'ctor (đơn hàng sku)')),
+      diagnosis: colByName(r, 'chẩn đoán').trim(),
+    });
+  }
+  return { rows, range };
+}
+
 async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<string> {
   try {
     const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
@@ -676,7 +765,7 @@ const DEFAULT_DEMO_SHEET_ID = '1e1XXqxK4Oq4moQXGJTjGaGgUjytASfuRxVjQqpPurcE';
 
 /** TikTok có nguồn riêng, tách khỏi Sheet tổng: chỉ đọc từ file TikTok gốc này (4 tab GMV, Live, Orders, Finance). */
 export const TIKTOK_SHEET_ID = process.env.TIKTOK_SHEET_ID || '166VSY2Botf7WeTx-unui0Z6W43-eg7u9GceZJkLXh9Q';
-export const TIKTOK_TABS = { gmv: 'GMV', live: 'Live', orders: 'Orders', finance: 'Finance' } as const;
+export const TIKTOK_TABS = { gmv: 'GMV', live: 'Live', orders: 'Orders', finance: 'Finance', organic: 'Organic' } as const;
 
 export async function loadDataset(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false, tabs?: ExportTabConfig): Promise<DatasetBundle> {
   const cleanId = String(sheetId ?? DEFAULT_DEMO_SHEET_ID).trim();
@@ -702,6 +791,7 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.live),
       fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.orders),
       fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.finance),
+      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.organic),
     ]);
     if (cleanId && UPLOADED_CSV.size === 0) {
       [fbCsv, ytCsv, orgCsv] = await Promise.all([
@@ -720,10 +810,10 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       ytCsv = UPLOADED_CSV.get('yt') ?? readLocalTemplate('YouTube_Ads_Export.csv');
       orgCsv = UPLOADED_CSV.get('org') ?? readLocalTemplate('Organic_Orders_Export.csv');
     }
-    const [ttCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv] = await ttPromise;
-    const tiktokError = ttCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv
+    const [ttCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv, ttOrganicCsv] = await ttPromise;
+    const tiktokError = ttCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv || ttOrganicCsv
       ? ''
-      : 'Không đọc được Google Sheet TikTok (tab GMV, Live, Orders, Finance). Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".';
+      : 'Không đọc được Google Sheet TikTok (tab GMV, Live, Orders, Finance, Organic). Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".';
 
     const fb = fbCsv ? parsePlatformExport(parseCsv(fbCsv), 'facebook') : { ads: [], orders: [] };
     const tt = ttCsv ? parsePlatformExport(parseCsv(ttCsv), 'tiktok') : { ads: [], orders: [] };
@@ -732,6 +822,7 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
     const tiktokLive = ttLiveCsv ? parseTikTokLive(parseCsv(ttLiveCsv)) : [];
     const ttShopOrders = ttOrdersCsv ? parseTikTokOrders(parseCsv(ttOrdersCsv)) : [];
     const tiktokFinance = ttFinanceCsv ? parseTikTokFinance(parseCsv(ttFinanceCsv)) : [];
+    const videoParsed = ttOrganicCsv ? parseTikTokVideos(ttOrganicCsv) : { rows: [], range: null };
 
     // Avoid double-counting: when real TikTok Shop Orders are loaded, use them instead of GMV's synthetic orders
     const effectiveTtOrders = ttShopOrders.length > 0 ? ttShopOrders : tt.orders;
@@ -742,11 +833,11 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
     }
 
-    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, source: usedSheet ? 'sheet' : 'export', tiktokError: tiktokError || undefined };
+    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, tiktokVideos: videoParsed.rows, tiktokVideoRange: videoParsed.range, source: usedSheet ? 'sheet' : 'export', tiktokError: tiktokError || undefined };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
-    return { ads: [], orders: [], tiktokLive: [], tiktokFinance: [], source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
+    return { ads: [], orders: [], tiktokLive: [], tiktokFinance: [], tiktokVideos: [], tiktokVideoRange: null, source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
   }
 }
 
@@ -1762,5 +1853,131 @@ export async function buildSalesReport(q: QueryParams & { view: string }) {
     weekday: [1, 2, 3, 4, 5, 6, 7].map((w) => wdMap.get(w) || { w, orders: 0, revenue: 0 }),
     hour: Array.from(hrMap.values()).sort((a, b) => a.h - b.h),
     byMarketer: Array.from(mktMap.values()).sort((a, b) => b.revenue - a.revenue),
+  };
+}
+
+
+// ---------- TikTok Organic (hiệu suất video) ----------
+
+export interface VideoAgg {
+  videos: number;
+  videos_with_orders: number;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  new_followers: number;
+  clicks_to_live: number;
+  product_impressions: number;
+  product_clicks: number;
+  orders: number;
+  orders_direct: number;
+  orders_indirect: number;
+  items: number;
+  gmv: number;
+  gmv_direct: number;
+  gmv_indirect: number;
+  // Chỉ số tính trực tiếp từ các tổng ở trên (không ước tính)
+  engagement_rate: number;
+  product_ctr: number;
+  gpm: number;
+  aov: number;
+  order_per_click: number;
+  follower_rate: number;
+  gmv_per_video: number;
+  views_per_video: number;
+  indirect_share: number;
+  zero_order_share: number;
+}
+
+function aggVideos(rows: TikTokVideoRow[]): VideoAgg {
+  const a = {
+    videos: rows.length,
+    videos_with_orders: 0,
+    views: 0, likes: 0, comments: 0, shares: 0, new_followers: 0, clicks_to_live: 0,
+    product_impressions: 0, product_clicks: 0,
+    orders: 0, orders_direct: 0, orders_indirect: 0, items: 0,
+    gmv: 0, gmv_direct: 0, gmv_indirect: 0,
+  };
+  for (const r of rows) {
+    if (r.orders > 0) a.videos_with_orders++;
+    a.views += r.views; a.likes += r.likes; a.comments += r.comments; a.shares += r.shares;
+    a.new_followers += r.new_followers; a.clicks_to_live += r.clicks_to_live;
+    a.product_impressions += r.product_impressions; a.product_clicks += r.product_clicks;
+    a.orders += r.orders; a.orders_direct += r.orders_direct; a.orders_indirect += r.orders_indirect;
+    a.items += r.items;
+    a.gmv += r.gmv; a.gmv_direct += r.gmv_direct; a.gmv_indirect += r.gmv_indirect;
+  }
+  const div = (n: number, d: number) => (d > 0 ? n / d : 0);
+  return {
+    ...a,
+    engagement_rate: div(a.likes + a.comments + a.shares, a.views) * 100,
+    product_ctr: div(a.product_clicks, a.product_impressions) * 100,
+    gpm: div(a.gmv, a.views) * 1000,
+    aov: div(a.gmv, a.orders),
+    order_per_click: div(a.orders, a.product_clicks) * 100,
+    follower_rate: div(a.new_followers, a.views) * 100,
+    gmv_per_video: div(a.gmv, a.videos),
+    views_per_video: div(a.views, a.videos),
+    indirect_share: div(a.gmv_indirect, a.gmv) * 100,
+    zero_order_share: a.videos ? ((a.videos - a.videos_with_orders) / a.videos) * 100 : 0,
+  };
+}
+
+export async function buildTikTokOrganicReport(q: { sheetId?: string | null; refresh?: boolean }) {
+  const ds = await loadDataset(q.sheetId, null, null, q.refresh);
+  const rows = ds.tiktokVideos;
+  if (!rows.length) {
+    return { empty: true, error: ds.tiktokError || null, range: ds.tiktokVideoRange };
+  }
+  const totals = aggVideos(rows);
+
+  const group = (keyOf: (r: TikTokVideoRow) => string) => {
+    const m = new Map<string, TikTokVideoRow[]>();
+    for (const r of rows) {
+      const k = keyOf(r) || 'Không rõ';
+      const arr = m.get(k);
+      if (arr) arr.push(r);
+      else m.set(k, [r]);
+    }
+    return Array.from(m.entries()).map(([label, rs]) => ({ label, ...aggVideos(rs), gmv_share: totals.gmv > 0 ? (aggVideos(rs).gmv / totals.gmv) * 100 : 0 }));
+  };
+
+  const byCreator = group((r) => r.creator).sort((a, b) => b.gmv - a.gmv || b.views - a.views);
+  // Tháng đăng video: số liệu video là cộng dồn trong kỳ báo cáo của file, không chia theo ngày phát sinh.
+  const byMonth = group((r) => r.published.slice(0, 7)).sort((a, b) => a.label.localeCompare(b.label));
+
+  const videos = [...rows]
+    .sort((a, b) => b.gmv - a.gmv || b.views - a.views)
+    .map((r) => ({
+      ...r,
+      title: r.title.length > 110 ? r.title.slice(0, 107) + '…' : r.title,
+      engagement_rate: r.views > 0 ? ((r.likes + r.comments + r.shares) / r.views) * 100 : 0,
+      aov: r.orders > 0 ? r.gmv / r.orders : 0,
+    }));
+
+  // Trung bình có trọng số theo lượt xem cho các tỷ lệ mà file chỉ cung cấp dạng %
+  const wavg = (key: 'completion_rate' | 'ctr' | 'click_to_live_rate') => {
+    const w = rows.reduce((a, r) => a + r.views, 0);
+    return w > 0 ? rows.reduce((a, r) => a + r[key] * r.views, 0) / w : 0;
+  };
+  const diag = new Map<string, number>();
+  for (const r of rows) diag.set(r.diagnosis || 'Không rõ', (diag.get(r.diagnosis || 'Không rõ') || 0) + 1);
+  const withDiagnosisIssue = rows.filter((r) => r.diagnosis && !/không có vấn đề/i.test(r.diagnosis)).length;
+
+  return {
+    empty: false,
+    range: ds.tiktokVideoRange,
+    totals,
+    avgRates: {
+      completion_rate: wavg('completion_rate'),
+      ctr: wavg('ctr'),
+      click_to_live_rate: wavg('click_to_live_rate'),
+    },
+    diagnosis: Array.from(diag.entries()).map(([label, c]) => ({ label, c })),
+    withDiagnosisIssue,
+    byCreator,
+    byMonth,
+    videos,
   };
 }

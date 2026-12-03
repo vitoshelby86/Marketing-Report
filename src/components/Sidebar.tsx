@@ -56,6 +56,7 @@ export default function Sidebar() {
         ['/ban-hang', 'Kênh & Bán hàng'],
         ['/san-pham', 'Sản phẩm'],
         ['/khach-hang', 'Khách hàng'],
+        ['/video-organic', 'Video TikTok'],
       ],
     },
     {
