@@ -53,10 +53,8 @@ export default function Sidebar() {
       label: 'Organic',
       icon: 'organic',
       items: [
-        ['/ban-hang', 'So sánh kênh & Bán hàng'],
-        ['/theo-nguon', 'Theo nguồn đơn'],
-        ['/san-pham', 'Theo sản phẩm'],
-        ['/tinh-thanh', 'Theo tỉnh thành'],
+        ['/ban-hang', 'Kênh & Bán hàng'],
+        ['/san-pham', 'Sản phẩm'],
         ['/khach-hang', 'Khách hàng'],
       ],
     },
@@ -66,14 +64,9 @@ export default function Sidebar() {
       icon: 'paid',
       items: [
         ['/theo-page', platformMeta.pageLabel],
-        ['/theo-tai-khoan', 'Theo tài khoản QC'],
-        ['/theo-camp', 'Theo camp'],
+        ['/theo-camp', 'Theo chiến dịch'],
         ['/theo-quang-cao', 'Theo quảng cáo'],
-        ['/theo-hinh-thuc', 'Theo hình thức chạy'],
-        ['/theo-media', 'Theo media'],
-        ['/theo-ma-media', 'Theo mã media'],
-        ['/theo-ma-san-pham', 'Theo mã sản phẩm QC'],
-        ['/tang-truong', 'Tăng trưởng theo tháng'],
+        ['/tang-truong', 'Tăng trưởng tháng'],
       ],
     },
   ];
@@ -155,13 +148,14 @@ export default function Sidebar() {
             <span className="dot good" />
             <b>Dữ liệu hôm nay</b>
           </div>
-          <span>{dataSource === 'sheet' ? 'Google Sheet · Export Data' : 'Export Data · FB · TT · YT · Organic'}</span>
+          <span>Kiến tạo ngày mai vững mạnh hơn</span>
           <img
             src="/images/sidebar-leaves.jpg"
-            alt="Dữ liệu Marketing Report OS"
+            alt="Trà Dược Việt Nam"
             className="side-foot-img"
           />
-          <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang nạp dữ liệu export…')}</span>
+          <span style={{ textAlign: 'center', fontWeight: 600 }}>— Trà Dược Việt Nam —</span>
+          <span>{rowStats || (dateSpan ? dateSpan : (dataSource === 'sheet' ? 'Google Sheet · Export' : 'Export Data'))}</span>
         </div>
       </div>
     </aside>
