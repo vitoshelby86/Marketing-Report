@@ -20,14 +20,6 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...p}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>;
     case 'organic':
       return <svg {...p}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>;
-    case 'tiktok':
-      return <svg {...p}><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>;
-    case 'facebook':
-      return <svg {...p}><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" /></svg>;
-    case 'youtube':
-      return <svg {...p}><rect x="2" y="5" width="20" height="14" rx="4" /><path d="m10 9 5 3-5 3z" /></svg>;
-    case 'shopee':
-      return <svg {...p}><path d="M6 7h12l-1 13H7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>;
     case 'settings':
       return <svg {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
     default:
@@ -61,53 +53,23 @@ export default function Sidebar() {
       label: 'Organic',
       icon: 'organic',
       items: [
-        ['/ban-hang', 'Kênh & Bán hàng'],
+        ['/organic', 'So sánh kênh'],
+        ['', 'Nội dung theo kênh'],
+        ['/facebook/organic', 'Facebook Page'],
+        ['/youtube/organic', 'YouTube kênh'],
+        ['/video-organic', 'TikTok video'],
+        ['/tiktok/live', 'TikTok LIVE'],
+        ['/shopee/live-video', 'Shopee Live & Video'],
+        ['', 'Đơn hàng & tài chính'],
+        ['/ban-hang', 'Kênh & bán hàng'],
         ['/san-pham', 'Sản phẩm'],
         ['/khach-hang', 'Khách hàng'],
-      ],
-    },
-    {
-      id: 'tiktok',
-      label: 'TikTok Shop',
-      icon: 'tiktok',
-      items: [
-        ['/tiktok', 'Tổng quan TikTok'],
-        ['/tiktok/gmv-max', 'Quảng cáo GMV Max'],
-        ['/tiktok/live', 'LIVE'],
-        ['/tiktok/don-hang', 'Đơn hàng'],
-        ['/tiktok/tai-chinh', 'Tài chính & đối soát'],
-        ['/video-organic', 'Video Organic'],
-      ],
-    },
-    {
-      id: 'facebook',
-      label: 'Facebook',
-      icon: 'facebook',
-      items: [
-        ['/facebook/quang-cao', 'Quảng cáo'],
-        ['/facebook/organic', 'Organic (Page)'],
-        ['/facebook/don-hang', 'Đơn hàng'],
-      ],
-    },
-    {
-      id: 'youtube',
-      label: 'YouTube',
-      icon: 'youtube',
-      items: [
-        ['/youtube/quang-cao', 'Quảng cáo'],
-        ['/youtube/organic', 'Organic (kênh)'],
-        ['/youtube/don-hang', 'Đơn hàng'],
-      ],
-    },
-    {
-      id: 'shopee',
-      label: 'Shopee',
-      icon: 'shopee',
-      items: [
-        ['/shopee/quang-cao', 'Quảng cáo'],
-        ['/shopee/don-hang', 'Đơn hàng'],
-        ['/shopee/live-video', 'Live & Video'],
-        ['/shopee/tai-chinh', 'Tài chính'],
+        ['/facebook/don-hang', 'Đơn Facebook'],
+        ['/youtube/don-hang', 'Đơn YouTube'],
+        ['/tiktok/don-hang', 'Đơn TikTok Shop'],
+        ['/shopee/don-hang', 'Đơn Shopee'],
+        ['/tiktok/tai-chinh', 'Tài chính TikTok Shop'],
+        ['/shopee/tai-chinh', 'Tài chính Shopee'],
       ],
     },
     {
@@ -115,6 +77,13 @@ export default function Sidebar() {
       label: 'Paid Media',
       icon: 'paid',
       items: [
+        ['/paid', 'So sánh kênh'],
+        ['', 'Quảng cáo theo kênh'],
+        ['/facebook/quang-cao', 'Facebook Ads'],
+        ['/youtube/quang-cao', 'YouTube Ads'],
+        ['/tiktok/gmv-max', 'TikTok GMV Max'],
+        ['/shopee/quang-cao', 'Shopee Ads'],
+        ['', 'Phân tích Facebook & YouTube Ads'],
         ['/theo-page', platformMeta.pageLabel],
         ['/theo-camp', 'Theo chiến dịch'],
         ['/theo-quang-cao', 'Theo quảng cáo'],
@@ -177,7 +146,9 @@ export default function Sidebar() {
               </button>
               {isOpen && g.items && (
                 <div className="sub-nav">
-                  {g.items.map(([href, label]) => (
+                  {g.items.map(([href, label]) => !href ? (
+                    <span key={label} className="sub-head">{label}</span>
+                  ) : (
                     <Link key={href} href={linkTo(href)} className={'sub-item' + (path === href ? ' on' : '')}>
                       {label}
                     </Link>
@@ -192,7 +163,7 @@ export default function Sidebar() {
       <div className="side-bottom">
         <Link href={linkTo('/poscake')} className={'nav-item' + (path === '/poscake' ? ' on' : '')}>
           <i aria-hidden="true"><NavIcon name="settings" /></i>
-          <span>Nguồn dữ liệu</span>
+          <span>Cài đặt</span>
         </Link>
 
         <div className="side-foot">

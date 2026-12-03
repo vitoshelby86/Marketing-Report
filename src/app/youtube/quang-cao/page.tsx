@@ -1,5 +1,5 @@
 import { SheetReportPage } from '@/components/SheetReport';
 
 export default function Page() {
-  return <SheetReportPage src="yt_ads" crumbs={['YouTube', 'Quảng cáo']} title="Quảng cáo YouTube" />;
+  return <SheetReportPage src="yt_ads" crumbs={['Paid Media', 'YouTube Ads']} title="Quảng cáo YouTube" />;
 }

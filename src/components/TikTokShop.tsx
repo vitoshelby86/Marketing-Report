@@ -1,6 +1,5 @@
 'use client';
-import Link from 'next/link';
-import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
+import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, useFetch, useFilters } from './kit';
 import { dec, int, pct } from './format';
 
 type Fmt = 'vnd' | 'usd' | 'int' | 'pct' | 'dec' | 'sec' | 'hours';
@@ -77,48 +76,13 @@ function useTikTok(view: string) {
   return { f, ...res };
 }
 
-const CRUMB = 'TikTok Shop';
-
-// ---------- Tổng quan ----------
-
-export function TikTokSummaryPage() {
-  const { f, data, loading, error } = useTikTok('summary');
-  return (
-    <PageShell crumbs={[CRUMB, 'Tổng quan']} title="Tổng quan TikTok Shop" f={f} compare={false}>
-      <State loading={loading} error={error} empty={!loading && !error && data && !data.kpis?.length} />
-      {data?.error && <div className="state err">{data.error}</div>}
-      {data?.kpis?.length > 0 && (
-        <>
-          <Insight>
-            Toàn bộ số liệu đọc từ Sheet TikTok riêng (tab GMV, Live, Orders, Finance, Organic). Doanh thu GMV Max quy đổi từ USD theo tỉ giá cố định trong hệ thống.
-          </Insight>
-          <Kpis items={data.kpis} />
-          <Card title="Diễn biến theo ngày" sub="Doanh thu đơn (không hủy), GMV Max và GMV LIVE">
-            <TimeLines data={data.daily} keys={['Doanh thu đơn', 'Doanh thu GMV Max', 'Chi phí GMV Max', 'GMV LIVE']} prefix="" />
-          </Card>
-          <Card title="Nguồn dữ liệu" sub="Số dòng trong kỳ đang lọc của từng tab">
-            <ul className="kv">
-              {data.sources.map((s: any) => (
-                <li key={s.href}>
-                  <b><Link href={s.href}>{s.label}</Link></b>
-                  <span>{int(s.rows)} dòng</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </>
-      )}
-    </PageShell>
-  );
-}
-
 // ---------- GMV Max ----------
 
 export function TikTokGmvPage() {
   const { f, data, loading, error } = useTikTok('gmv');
   const money = (v: number) => (data?.currency === 'USD' ? `$${dec(v, 2)}` : int(v));
   return (
-    <PageShell crumbs={[CRUMB, 'Quảng cáo GMV Max']} title="Quảng cáo GMV Max" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'TikTok GMV Max']} title="Quảng cáo GMV Max" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data?.rows > 0 && (
         <>
@@ -165,7 +129,7 @@ export function TikTokGmvPage() {
 export function TikTokLivePage() {
   const { f, data, loading, error } = useTikTok('live');
   return (
-    <PageShell crumbs={[CRUMB, 'LIVE']} title="TikTok Shop LIVE" f={f} compare={false}>
+    <PageShell crumbs={['Organic', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data?.rows > 0 && (
         <>
@@ -213,7 +177,7 @@ export function TikTokOrdersPage() {
   const { f, data, loading, error } = useTikTok('orders');
   const b = data?.breakdowns;
   return (
-    <PageShell crumbs={[CRUMB, 'Đơn hàng']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Organic', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data?.rows > 0 && (
         <>
@@ -275,7 +239,7 @@ export function TikTokFinancePage() {
   const { f, data, loading, error } = useTikTok('finance');
   const r = data?.reconcile;
   return (
-    <PageShell crumbs={[CRUMB, 'Tài chính & đối soát']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Organic', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data?.rows > 0 && (
         <>

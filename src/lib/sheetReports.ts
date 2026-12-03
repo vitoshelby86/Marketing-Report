@@ -471,7 +471,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
   ];
   const toRow = (label: string, list: { r: Row }[]) => {
     const a = aggregate(list);
-    const out: Record<string, any> = { label, rows: list.length };
+    const out: Record<string, any> = { label, rows: list.length, sums: a.sums };
     for (const tc of tableCols) out[tc.key] = tc.key in a.sums ? a.sums[tc.key] : a.derived[tc.key];
     return out;
   };
@@ -506,6 +506,8 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
 
   return {
     meta,
+    totals: { ...tot.sums, ...tot.derived } as Record<string, number>,
+    count: tot.ctx,
     totalRows: all.length,
     rows: rows.length,
     allZero,

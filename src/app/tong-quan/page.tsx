@@ -1,5 +1,5 @@
-import Overview from '@/components/Overview';
+import { ChannelOverviewPage } from '@/components/Channels';
 
 export default function Page() {
-  return <Overview />;
+  return <ChannelOverviewPage />;
 }
