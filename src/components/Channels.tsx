@@ -98,7 +98,7 @@ export function ChannelOverviewPage() {
               k('Doanh thu Organic', '₫', t.organicRevenue, vnd(t.organicRevenue), pt?.organicRevenue, { sub: `${int(t.organicOrders)} đơn`, hero: true }),
               k('Doanh thu từ quảng cáo', '₫', t.paidRevenue, vnd(t.paidRevenue), pt?.paidRevenue, { sub: `${int(t.paidConversions)} chuyển đổi / đơn` }),
               k('Chi phí quảng cáo', '₫', t.paidSpend, vnd(t.paidSpend), pt?.paidSpend),
-              k('ROAS quảng cáo', '×', roas(t) ?? 0, roas(t) == null ? '0' : dec(roas(t)!, 2), roas(pt), { sub: 'Doanh thu quảng cáo / chi phí' }),
+              k('ROI quảng cáo', '×', roas(t) ?? 0, roas(t) == null ? '0' : dec(roas(t)!, 2), roas(pt), { sub: 'Doanh thu quảng cáo / chi phí' }),
               k('Tỉ trọng doanh thu Organic', '%', share(t) ?? 0, pct(share(t) ?? 0, 1), share(pt), { sub: 'Organic / (Organic + quảng cáo)' }),
               k('Lượt xem Organic', '#', t.organicViews, int(t.organicViews), pt?.organicViews, { sub: `${int(t.organicEngagement)} tương tác` }),
               k('Hiển thị quảng cáo', '#', t.paidImpressions, int(t.paidImpressions), pt?.paidImpressions),
@@ -153,7 +153,7 @@ export function ChannelOverviewPage() {
                 col('paidSpend', 'Chi phí', vnd, { group: 'Paid Media' }),
                 col('paidConv', 'Chuyển đổi', num, { group: 'Paid Media' }),
                 col('paidRevenue', 'Doanh thu', vnd, { group: 'Paid Media', best: 'max' }),
-                col('roas', 'ROAS', times, { group: 'Paid Media', best: 'max' }),
+                col('roas', 'ROI', times, { group: 'Paid Media', best: 'max' }),
                 { key: 'organicShare', label: 'Tỉ trọng Organic', fmt: rate },
               ]}
             />
@@ -238,7 +238,7 @@ export function PaidComparePage() {
         <>
           <PrevNote range={data.prevRange} />
           <Insight>
-            Chi phí, phân phối và hiệu quả quảng cáo của Facebook Ads, YouTube Ads, TikTok GMV Max và Shopee Ads. CTR, CPC, CPM, CPA và ROAS tính lại từ tổng của kỳ.
+            Chi phí, phân phối và hiệu quả quảng cáo của Facebook Ads, YouTube Ads, TikTok GMV Max và Shopee Ads. CTR, CPC, CPM, CPA và ROI tính lại từ tổng của kỳ.
           </Insight>
           <Card title="Bảng so sánh kênh quảng cáo">
             <DataTable
@@ -254,7 +254,7 @@ export function PaidComparePage() {
                 col('conversions', 'Chuyển đổi / đơn', num, { best: 'max' }),
                 col('cpa', 'Chi phí / chuyển đổi', vnd, { best: 'min' }),
                 col('revenue', 'Doanh thu', vnd, { best: 'max' }),
-                col('roas', 'ROAS', times, { best: 'max' }),
+                col('roas', 'ROI', times, { best: 'max' }),
               ]}
             />
           </Card>
@@ -262,8 +262,8 @@ export function PaidComparePage() {
             <Card title="Chi phí và doanh thu theo kênh">
               <Bars data={rows} x="channel" fmt={(v) => `${int(v)}₫`} bars={[{ key: 'spend', name: 'Chi phí', color: '#d97706' }, { key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
             </Card>
-            <Card title="ROAS theo kênh">
-              <Bars data={rows} x="channel" fmt={(v) => dec(v, 2)} bars={[{ key: 'roas', name: 'ROAS', color: '#0d9488' }]} />
+            <Card title="ROI theo kênh">
+              <Bars data={rows} x="channel" fmt={(v) => dec(v, 2)} bars={[{ key: 'roas', name: 'ROI', color: '#0d9488' }]} />
             </Card>
             <Card title="Tỉ trọng chi phí">
               {hasAny(rows, ['spend']) ? <Donut data={rows.filter((r: any) => r.spend)} nameKey="channel" valueKey="spend" fmt={(v) => `${int(v)}₫`} center="chi phí" /> : <p className="page-sub">Chưa có chi phí quảng cáo trong kỳ.</p>}

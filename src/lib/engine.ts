@@ -738,6 +738,29 @@ async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<
 }
 
 
+/**
+ * Danh sách tên tab của một Sheet công khai (đọc từ trang htmlview).
+ * Cần vì gviz trả về tab ĐẦU TIÊN khi tên tab không tồn tại, làm số liệu bị lẫn giữa các tab.
+ * Trả null nếu không đọc được danh sách (khi đó bỏ qua bước kiểm tra).
+ */
+async function listSheetTabs(sheetId: string): Promise<string[] | null> {
+  try {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/htmlview`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const names = Array.from(html.matchAll(/items\.push\(\{name: "((?:[^"\\]|\\.)*)"/g)).map((m) => {
+      try {
+        return JSON.parse(`"${m[1]}"`) as string;
+      } catch {
+        return m[1];
+      }
+    });
+    return names.length ? names : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Mỗi nền tảng có Google Sheet riêng trên Drive. Có thể đổi bằng biến môi trường. */
 export const FACEBOOK_SHEET_ID = process.env.FACEBOOK_SHEET_ID || '1aqDF-KBbfmRUtQVFlgyP4mP7da-t0E59jV0vd1Zs008';
 export const YOUTUBE_SHEET_ID = process.env.YOUTUBE_SHEET_ID || '1mbHLpk7Bk28ezUswp3bu68fTWscHB8BrNEg6sR-62Lc';
@@ -757,9 +780,9 @@ export const PLATFORM_SOURCES: Record<string, { sheetId: string; tab: string; pl
   sp_finance: { sheetId: SHOPEE_SHEET_ID, tab: 'Shopee_Finance', platform: 'shopee' },
 };
 
-/** TikTok có nguồn riêng, tách khỏi Sheet tổng: chỉ đọc từ file TikTok gốc này (4 tab GMV, Live, Orders, Finance). */
+/** TikTok có nguồn riêng, tách khỏi Sheet tổng: chỉ đọc từ file TikTok gốc này (tab TikTok_Ads, TikTok_Live, TikTok_Orders, TikTok_Finance, TikTok_Organic_Insights). */
 export const TIKTOK_SHEET_ID = process.env.TIKTOK_SHEET_ID || '166VSY2Botf7WeTx-unui0Z6W43-eg7u9GceZJkLXh9Q';
-export const TIKTOK_TABS = { gmv: 'GMV', live: 'Live', orders: 'Orders', finance: 'Finance', organic: 'Organic' } as const;
+export const TIKTOK_TABS = { gmv: 'TikTok_Ads', live: 'TikTok_Live', orders: 'TikTok_Orders', finance: 'TikTok_Finance', organic: 'TikTok_Organic_Insights' } as const;
 
 /**
  * Đọc toàn bộ dữ liệu từ các Google Sheet riêng của từng nền tảng (Facebook, YouTube, Shopee, TikTok).
@@ -774,29 +797,41 @@ export async function loadDataset(_sheetId?: string | null, _adsTab?: string | n
 
   try {
     const srcKeys = Object.keys(PLATFORM_SOURCES);
+    const sheetIds = Array.from(new Set([...srcKeys.map((k) => PLATFORM_SOURCES[k].sheetId), TIKTOK_SHEET_ID]));
+    const tabLists = new Map(await Promise.all(sheetIds.map(async (id) => [id, await listSheetTabs(id)] as const)));
+    const sourceErrors: Record<string, string> = {};
+    /** Chỉ đọc tab có thật trong Sheet; tab không tồn tại ghi lỗi thay vì nhận nhầm dữ liệu tab đầu. */
+    const fetchTab = async (key: string, sheetId: string, tab: string) => {
+      const tabs = tabLists.get(sheetId);
+      if (tabs && !tabs.includes(tab)) {
+        sourceErrors[key] = `Không có tab "${tab}" trong Sheet. Các tab hiện có: ${tabs.join(', ')}.`;
+        return '';
+      }
+      const text = await fetchSheetCsvOptional(sheetId, tab);
+      if (!text) sourceErrors[key] = `Không đọc được tab ${tab}. Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`;
+      return text;
+    };
     const [srcCsvs, ttCsvs] = await Promise.all([
-      Promise.all(srcKeys.map((k) => fetchSheetCsvOptional(PLATFORM_SOURCES[k].sheetId, PLATFORM_SOURCES[k].tab))),
+      Promise.all(srcKeys.map((k) => fetchTab(k, PLATFORM_SOURCES[k].sheetId, PLATFORM_SOURCES[k].tab))),
       Promise.all([
-        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.gmv),
-        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.live),
-        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.orders),
-        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.finance),
-        fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.organic),
+        fetchTab('tt_gmv', TIKTOK_SHEET_ID, TIKTOK_TABS.gmv),
+        fetchTab('tt_live', TIKTOK_SHEET_ID, TIKTOK_TABS.live),
+        fetchTab('tt_orders', TIKTOK_SHEET_ID, TIKTOK_TABS.orders),
+        fetchTab('tt_finance', TIKTOK_SHEET_ID, TIKTOK_TABS.finance),
+        fetchTab('tt_organic', TIKTOK_SHEET_ID, TIKTOK_TABS.organic),
       ]),
     ]);
     const csv: Record<string, string> = {};
     const raw: Record<string, Record<string, string>[]> = {};
-    const sourceErrors: Record<string, string> = {};
     srcKeys.forEach((k, i) => {
       csv[k] = srcCsvs[i];
       raw[k] = srcCsvs[i] ? parseCsv(srcCsvs[i]) : [];
-      if (!srcCsvs[i]) sourceErrors[k] = `Không đọc được tab ${PLATFORM_SOURCES[k].tab}. Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`;
     });
 
     const [ttCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv, ttOrganicCsv] = ttCsvs;
     const tiktokError = ttCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv || ttOrganicCsv
       ? ''
-      : 'Không đọc được Google Sheet TikTok (tab GMV, Live, Orders, Finance, Organic). Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".';
+      : 'Không đọc được Google Sheet TikTok (tab TikTok_Ads, TikTok_Live, TikTok_Orders, TikTok_Finance, TikTok_Organic_Insights). Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".';
 
     const fb = raw.fb_ads.length ? parsePlatformExport(raw.fb_ads, 'facebook') : { ads: [], orders: [] };
     const yt = raw.yt_ads.length ? parsePlatformExport(raw.yt_ads, 'youtube') : { ads: [], orders: [] };
@@ -1134,7 +1169,7 @@ export async function buildOverview(q: QueryParams) {
 
   if (q.platform === 'facebook') {
     mktCards.push(
-      makeTierCard('roas', 'ROAS', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.8, warn: 2.2 }, note: 'Doanh số ÷ chi phí ads' }),
+      makeTierCard('roas', 'ROI', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.8, warn: 2.2 }, note: 'Doanh số ÷ chi phí ads' }),
     );
     if (cur.inbox > 0 || (prv?.inbox ?? 0) > 0) {
       mktCards.push(makeTierCard('cost_inbox', 'CP/Inbox', 'MKT', 'money', cur.cost_inbox, prv?.cost_inbox ?? null, { lowerBetter: true, target: { good: 45000, warn: 65000 }, note: 'Chi phí ads ÷ số inbox' }));
@@ -1144,8 +1179,7 @@ export async function buildOverview(q: QueryParams) {
     }
   } else if (q.platform === 'tiktok') {
     mktCards.push(
-      makeTierCard('roas', 'ROAS', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.8, warn: 2.2 }, note: 'Doanh số ÷ chi phí ads' }),
-      makeTierCard('roi', 'ROI (%)', 'MKT', 'pct', cur.roi, prv?.roi ?? null, { target: { good: 180, warn: 120 }, note: '(Doanh số − Chi phí) ÷ Chi phí' })
+      makeTierCard('roas', 'ROI', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.8, warn: 2.2 }, note: 'Doanh số ÷ chi phí ads' }),
     );
     if (cur.views > 0 || (prv?.views ?? 0) > 0) {
       mktCards.push(
@@ -1165,7 +1199,7 @@ export async function buildOverview(q: QueryParams) {
       );
     }
     mktCards.push(
-      makeTierCard('roas', 'ROAS', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.5, warn: 1.9 }, note: 'Doanh số ÷ chi phí ads' })
+      makeTierCard('roas', 'ROI', 'MKT', 'x', cur.roas, prv?.roas ?? null, { target: { good: 2.5, warn: 1.9 }, note: 'Doanh số ÷ chi phí ads' })
     );
   }
 

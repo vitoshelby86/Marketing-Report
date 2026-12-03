@@ -445,11 +445,11 @@ export function SpendRevenueDaily({ daily }: { daily: any[] }) {
         <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} />
         <YAxis yAxisId="l" tickFormatter={money} tick={{ fontSize: 11 }} width={92} />
         <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => v.toFixed(1)} tick={{ fontSize: 11 }} width={36} />
-        <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any, n: any) => (n === 'ROAS' ? Number(v).toFixed(2) : money(Number(v)))} />
+        <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any, n: any) => (n === 'ROI' ? Number(v).toFixed(2) : money(Number(v)))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <Bar yAxisId="l" dataKey="spend" name="Ngân sách" fill="#bbf7d0" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#15803d" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Line yAxisId="r" type="monotone" dataKey="roas" name="ROAS" stroke="#052216" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line yAxisId="r" type="monotone" dataKey="roas" name="ROI" stroke="#052216" strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
   );

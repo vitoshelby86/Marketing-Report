@@ -97,7 +97,7 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
       { label: 'CPC liên kết', fmt: 'vnd', group: 'Tương tác', calc: (s) => d(s('amount spent (vnd)'), s('link clicks')) },
       { label: 'Chi phí / tin nhắn', fmt: 'vnd', group: 'Chuyển đổi', kpi: true, calc: (s) => d(s('amount spent (vnd)'), s('messaging conversations started')) },
       { label: 'Chi phí / lượt mua', fmt: 'vnd', group: 'Chuyển đổi', calc: (s) => d(s('amount spent (vnd)'), s('purchases')) },
-      { label: 'ROAS', fmt: 'dec', group: 'Chuyển đổi', kpi: true, calc: (s) => d(s('purchase conversion value'), s('amount spent (vnd)')) },
+      { label: 'ROI', fmt: 'dec', group: 'Chuyển đổi', kpi: true, calc: (s) => d(s('purchase conversion value'), s('amount spent (vnd)')) },
     ],
     dims: [
       { col: 'campaign name', label: 'Chiến dịch' },
@@ -171,7 +171,7 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
       { label: 'CTR', fmt: 'pct', group: 'Tương tác', calc: (s) => d(s('clicks'), s('impressions')) * 100 },
       { label: 'CPC', fmt: 'vnd', group: 'Tương tác', calc: (s) => d(s('cost'), s('clicks')) },
       { label: 'Chi phí / chuyển đổi', fmt: 'vnd', group: 'Chuyển đổi', calc: (s) => d(s('cost'), s('conversions')) },
-      { label: 'ROAS', fmt: 'dec', group: 'Chuyển đổi', calc: (s) => d(s('conv. value'), s('cost')) },
+      { label: 'ROI', fmt: 'dec', group: 'Chuyển đổi', calc: (s) => d(s('conv. value'), s('cost')) },
     ],
     dims: [
       { col: 'campaign', label: 'Chiến dịch' },
@@ -243,8 +243,8 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
     derived: [
       { label: 'CTR', fmt: 'pct', group: 'Chi phí & phân phối', calc: (s) => d(s('clicks'), s('impressions')) * 100 },
       { label: 'CPC', fmt: 'vnd', group: 'Chi phí & phân phối', calc: (s) => d(s('cost (vnd)'), s('clicks')) },
-      { label: 'ROAS (GMV rộng / chi phí)', fmt: 'dec', group: 'Doanh thu', kpi: true, calc: (s) => d(s('broad gmv (vnd)'), s('cost (vnd)')) },
-      { label: 'ROAS trực tiếp', fmt: 'dec', group: 'Doanh thu', calc: (s) => d(s('direct gmv (vnd)'), s('cost (vnd)')) },
+      { label: 'ROI (GMV rộng / chi phí)', fmt: 'dec', group: 'Doanh thu', kpi: true, calc: (s) => d(s('broad gmv (vnd)'), s('cost (vnd)')) },
+      { label: 'ROI trực tiếp', fmt: 'dec', group: 'Doanh thu', calc: (s) => d(s('direct gmv (vnd)'), s('cost (vnd)')) },
       { label: 'ACOS (chi phí / GMV rộng)', fmt: 'pct', group: 'Doanh thu', kpi: true, calc: (s) => d(s('cost (vnd)'), s('broad gmv (vnd)')) * 100 },
       { label: 'Tỉ lệ chuyển đổi (rộng / nhấp)', fmt: 'pct', group: 'Chuyển đổi', calc: (s) => d(s('broad conversions'), s('clicks')) * 100 },
       { label: 'Chi phí / chuyển đổi', fmt: 'vnd', group: 'Chuyển đổi', calc: (s) => d(s('cost (vnd)'), s('broad conversions')) },

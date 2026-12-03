@@ -95,7 +95,7 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
                   />
                 </Card>
               )}
-              <Insight>Tỉ lệ (CTR, CPC, ROAS, AOV, tỉ lệ hủy…) được tính lại từ tổng của kỳ, không cộng tỉ lệ từng dòng.</Insight>
+              <Insight>Tỉ lệ (CTR, CPC, ROI, AOV, tỉ lệ hủy…) được tính lại từ tổng của kỳ, không cộng tỉ lệ từng dòng.</Insight>
           </>
         </>
       )}

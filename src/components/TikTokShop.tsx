@@ -129,7 +129,7 @@ export function TikTokGmvPage() {
 export function TikTokLivePage() {
   const { f, data, loading, error } = useTikTok('live');
   return (
-    <PageShell crumbs={['Organic', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -144,7 +144,7 @@ export function TikTokLivePage() {
               <Bars data={data.daily} x="date" fmt={int} bars={[{ key: 'views', name: 'Lượt xem', color: '#0284c7' }]} />
             </Card>
           </div>
-          <Card title="Chi tiết theo ngày" sub="Đủ các cột của tab Live">
+          <Card title="Chi tiết theo ngày" sub="Đủ các cột của tab TikTok_Live">
             <DataTable
               first={{ key: 'date', label: 'Ngày' }}
               rows={[...data.daily].reverse()}
@@ -177,7 +177,7 @@ export function TikTokOrdersPage() {
   const { f, data, loading, error } = useTikTok('orders');
   const b = data?.breakdowns;
   return (
-    <PageShell crumbs={['Organic', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -239,7 +239,7 @@ export function TikTokFinancePage() {
   const { f, data, loading, error } = useTikTok('finance');
   const r = data?.reconcile;
   return (
-    <PageShell crumbs={['Organic', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -247,13 +247,13 @@ export function TikTokFinancePage() {
             Lọc theo ngày quyết toán. Số âm là khoản sàn trừ (phí, hoa hồng, hoàn tiền), số dương là khoản cộng cho người bán.
           </Insight>
           <Kpis items={data.kpis} />
-          <Card title="Đối soát với tab Orders" sub="Đơn không hủy tạo trong kỳ so với các đơn đã có dòng quyết toán">
+          <Card title="Đối soát với tab TikTok_Orders" sub="Đơn không hủy tạo trong kỳ so với các đơn đã có dòng quyết toán">
             <ul className="kv">
               <li><b>Đơn không hủy trong kỳ</b><span>{int(r.ordersValid)}</span></li>
               <li><b>Đã có quyết toán</b><span>{int(r.settledOrders)} ({pct(r.ordersValid ? (r.settledOrders / r.ordersValid) * 100 : 0)})</span></li>
               <li><b>Chưa có quyết toán</b><span>{int(r.unsettledOrders)} đơn · {int(r.unsettledAmount)}₫ khách trả</span></li>
               <li><b>Dòng quyết toán đơn hàng trong kỳ</b><span>{int(r.finOrderRows)}</span></li>
-              <li><b>Dòng quyết toán không tìm thấy trong tab Orders</b><span>{int(r.finNotInOrders)}</span></li>
+              <li><b>Dòng quyết toán không tìm thấy trong tab TikTok_Orders</b><span>{int(r.finNotInOrders)}</span></li>
             </ul>
             {r.unsettledByStatus?.length > 0 && (
               <DataTable

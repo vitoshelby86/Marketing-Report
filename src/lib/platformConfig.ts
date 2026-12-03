@@ -21,7 +21,7 @@ export const PLATFORM_META: Record<PlatformId, PlatformMeta> = {
     id: 'facebook',
     name: 'Facebook Ads',
     shortName: 'Facebook',
-    subtitle: 'Meta Ads · ROAS & Mess',
+    subtitle: 'Meta Ads · ROI & Mess',
     logoChar: 'f',
     primaryColor: '#1877F2',
     secondaryColor: '#93c5fd',
@@ -29,7 +29,7 @@ export const PLATFORM_META: Record<PlatformId, PlatformMeta> = {
     pageEntity: 'Page',
     pagePlural: 'page',
     dailyLineKey: 'roas',
-    dailyLineLabel: 'ROAS',
+    dailyLineLabel: 'ROI',
     dailyLineDecimals: 2,
   },
   tiktok: {
@@ -44,7 +44,7 @@ export const PLATFORM_META: Record<PlatformId, PlatformMeta> = {
     pageEntity: 'Kênh TikTok',
     pagePlural: 'kênh TikTok',
     dailyLineKey: 'roi',
-    dailyLineLabel: 'ROI (%)',
+    dailyLineLabel: 'ROI',
     dailyLineDecimals: 1,
   },
   youtube: {

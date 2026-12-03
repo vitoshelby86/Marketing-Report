@@ -224,12 +224,12 @@ export function Growth() {
           {last && (
             <Insight>
               Tháng gần nhất <b>{last.label}</b>: doanh thu {money(last.revenue)} ({last.g_revenue == null ? 'chưa có kỳ so sánh' : `${last.g_revenue >= 0 ? '+' : ''}${pct(last.g_revenue)} so với tháng trước`}),
-              ngân sách {money(last.spend)}, ROAS {dec(last.roas)}.
+              ngân sách {money(last.spend)}, ROI {dec(last.roas)}.
             </Insight>
           )}
           <div className="grid2">
             <Card title="Doanh thu & ngân sách theo tháng" className="span2"><Bars data={rows} x="label" bars={[{ key: 'revenue', name: 'Doanh thu', color: '#15803d' }, { key: 'spend', name: 'Ngân sách', color: '#bbf7d0' }]} /></Card>
-            <Card title="ROAS theo tháng"><Bars data={rows} x="label" fmt={(v) => dec(v, 1)} bars={[{ key: 'roas', name: 'ROAS', color: '#052216' }]} /></Card>
+            <Card title="ROI theo tháng"><Bars data={rows} x="label" fmt={(v) => dec(v, 1)} bars={[{ key: 'roas', name: 'ROI', color: '#052216' }]} /></Card>
             <Card title="Số đơn & AOV"><Bars data={rows} x="label" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#10b981' }]} /></Card>
           </div>
           <Card title="Bảng tăng trưởng theo tháng" sub="% tăng/giảm so với tháng liền trước">
@@ -237,7 +237,7 @@ export function Growth() {
               { key: 'revenue', label: 'Doanh thu', fmt: (v) => int(v) }, { key: 'g_revenue', label: '± Doanh thu', fmt: (v) => g(v) },
               { key: 'spend', label: 'Ngân sách', fmt: (v) => int(v) }, { key: 'g_spend', label: '± Ngân sách', fmt: (v) => g(v) },
               { key: 'orders', label: 'Số đơn', fmt: (v) => int(v) }, { key: 'g_orders', label: '± Số đơn', fmt: (v) => g(v) },
-              { key: 'aov', label: 'AOV', fmt: (v) => int(v) }, { key: 'roas', label: 'ROAS', fmt: (v) => dec(v) },
+              { key: 'aov', label: 'AOV', fmt: (v) => int(v) }, { key: 'roas', label: 'ROI', fmt: (v) => dec(v) },
               { key: 'cp_rev', label: 'CP/DT', fmt: (v) => pct(v) }, { key: 'cost_order', label: 'CP/đơn', fmt: (v) => int(v) },
               { key: 'inbox', label: 'Inbox', fmt: (v) => int(v) }, { key: 'cost_inbox', label: 'CP/Inbox', fmt: (v) => int(v) },
             ]} />

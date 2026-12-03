@@ -42,7 +42,7 @@ const SALE_COLS: Col[] = [
   { key: 'cost_order', label: 'CPO', group: 'CHUYỂN ĐỔI', fmt: (v) => int(v), best: 'min' },
   { key: 'aov', label: 'AOV', group: 'CHUYỂN ĐỔI', fmt: (v) => int(v), best: 'max' },
   { key: 'revenue', label: 'Doanh thu', group: 'CHUYỂN ĐỔI', fmt: (v) => int(v) },
-  { key: 'roas', label: 'ROAS', group: 'CHUYỂN ĐỔI', fmt: (v) => dec(v), best: 'max' },
+  { key: 'roas', label: 'ROI', group: 'CHUYỂN ĐỔI', fmt: (v) => dec(v), best: 'max' },
   { key: 'cp_rev', label: 'CP/Doanh thu', group: 'CHUYỂN ĐỔI', fmt: (v) => pct(v), best: 'min' },
 ];
 
@@ -100,8 +100,8 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
     kpi('Chi phí Ads', '◔', 'spend', money(t.spend), { spark: 'spend', lowerBetter: true }),
     kpi('Chi phí / doanh thu', '%', 'cp_rev', pct(t.cp_rev), { lowerBetter: true, spark: 'cp_rev' }),
     platform === 'tiktok'
-      ? kpi('ROI (%)', '×', 'roi', pct(t.roi), { spark: 'roi' })
-      : kpi('ROAS', '×', 'roas', dec(t.roas), { spark: 'roas' }),
+      ? kpi('ROI', '×', 'roas', dec(t.roas), { spark: 'roas', sub: 'Doanh thu / chi phí' })
+      : kpi('ROI', '×', 'roas', dec(t.roas), { spark: 'roas', sub: 'Doanh thu / chi phí' }),
     kpi('Chi phí / đơn (CPO)', '÷', 'cost_order', int(t.cost_order), { lowerBetter: true, spark: 'cost_order' }),
     kpi('AOV', 'Ø', 'aov', int(t.aov), { spark: 'aov' }),
     ...(t.impressions > 0 ? [kpi('CPM', '◎', 'cpm', int(t.cpm), { lowerBetter: true, spark: 'cpm' })] : []),
@@ -153,7 +153,7 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
                   { key: 'clicks', label: 'Click', fmt: (v) => int(v) },
                   { key: 'orders', label: 'Chuyển đổi', fmt: (v) => int(v), best: 'max' },
                   { key: 'revenue', label: 'Doanh thu', fmt: (v) => int(v), best: 'max' },
-                  { key: 'roas', label: 'ROAS', fmt: (v) => dec(v), best: 'max' },
+                  { key: 'roas', label: 'ROI', fmt: (v) => dec(v), best: 'max' },
                   { key: 'spend_share', label: 'Tỉ trọng CP', fmt: (v) => pct(v) },
                 ]}
               />
@@ -169,7 +169,7 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
             <Card title="Tỉ trọng doanh thu" sub={`Theo ${entity.toLowerCase()} · ${platformMeta.name}`}>
               <Donut data={rows.filter((r) => r.revenue > 0).slice(0, 8)} nameKey="label" valueKey="revenue" center="doanh thu" />
             </Card>
-            <Card title="Ngân sách & doanh thu theo ngày" sub="Cột: ngân sách / doanh thu · đường: ROAS">
+            <Card title="Ngân sách & doanh thu theo ngày" sub="Cột: ngân sách / doanh thu · đường: ROI">
               <SpendRevenueDaily daily={data.daily} />
             </Card>
           </div>
@@ -182,7 +182,7 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
           <p className="muted">Thanh xanh đậm là {entity.toLowerCase()} tốt nhất ở chỉ số đó</p>
           <div className="grid3">
             <Card title="CP/Doanh thu (thấp là tốt)"><RankBars rows={chartRows} label="label" value="cp_rev" fmt={(v) => pct(v)} better="min" /></Card>
-            <Card title="ROAS (cao là tốt)"><RankBars rows={chartRows} label="label" value="roas" fmt={(v) => dec(v)} better="max" /></Card>
+            <Card title="ROI (cao là tốt)"><RankBars rows={chartRows} label="label" value="roas" fmt={(v) => dec(v)} better="max" /></Card>
             <Card title="CPM (thấp là tốt)"><RankBars rows={chartRows} label="label" value="cpm" fmt={(v) => int(v)} better="min" /></Card>
             <Card title="CTR (cao là tốt)"><RankBars rows={chartRows} label="label" value="ctr" fmt={(v) => pct(v, 2)} better="max" /></Card>
             <Card title="CPO (thấp là tốt)"><RankBars rows={chartRows} label="label" value="cost_order" fmt={(v) => int(v)} better="min" /></Card>
