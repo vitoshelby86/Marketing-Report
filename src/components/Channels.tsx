@@ -11,11 +11,11 @@ const num = (v: number | null) => (v == null ? NA : int(v));
 const rate = (v: number | null) => (v == null ? NA : pct(v, 2));
 const times = (v: number | null) => (v == null ? NA : dec(v, 2));
 
-function useChannels() {
+function useChannels(useChannel = false) {
   const f = useFilters();
   const { channel, channelLabel } = useReportContext();
   const all = f.range === 'all';
-  const res = useFetch<any>(`/api/report/channels?from=${all ? '' : f.from}&to=${all ? '' : f.to}&cmp=${f.cmp || 'prev'}&ch=${channel}`);
+  const res = useFetch<any>(`/api/report/channels?from=${all ? '' : f.from}&to=${all ? '' : f.to}&cmp=${f.cmp || 'prev'}&ch=${useChannel ? channel : 'all'}`);
   return { f, channel, channelLabel, ...res };
 }
 
@@ -73,7 +73,7 @@ const hasAny = (rows: any[], keys: string[]) => rows?.some((r) => keys.some((k) 
 // ---------- Tổng quan: Organic vs Paid ----------
 
 export function ChannelOverviewPage() {
-  const { f, channelLabel, data, loading, error } = useChannels();
+  const { f, channelLabel, data, loading, error } = useChannels(true);
   const t = data?.totals;
   const pt = data?.prevTotals;
   const k = (label: string, icon: string, cur: number, value: string, prev: number | null | undefined, extra: any = {}) => ({ label, icon, value, cur, prev: prev ?? null, lowerBetter: lowerBetter(label), ...extra });
@@ -85,7 +85,7 @@ export function ChannelOverviewPage() {
     return { prev: op || pp ? { organicViews: op?.views, organicRevenue: op?.revenue, organicOrders: op?.orders, paidSpend: pp?.spend, paidRevenue: pp?.revenue, paidConv: pp?.conversions, roas: pp?.roas } : null, channel: o.channel, href: o.href, organicViews: o.views, organicRevenue: o.revenue, organicOrders: o.orders, paidSpend: p.spend, paidRevenue: p.revenue, paidConv: p.conversions, roas: p.roas, organicShare: (o.revenue || 0) + (p.revenue || 0) ? ((o.revenue || 0) / ((o.revenue || 0) + (p.revenue || 0))) * 100 : null };
   });
   return (
-    <PageShell crumbs={['Tổng quan']} title={`Tổng quan Organic và Paid Media · ${channelLabel}`} f={f}>
+    <PageShell crumbs={['Tổng quan']} title={`Tổng quan Organic và Paid Media · ${channelLabel}`} f={f} channels>
       <State loading={loading} error={error} />
       {t && (
         <>
@@ -105,6 +105,30 @@ export function ChannelOverviewPage() {
               k('Doanh thu đơn sàn (mọi nguồn)', '₫', t.shopRevenue, vnd(t.shopRevenue), pt?.shopRevenue, { sub: 'TikTok + Shopee, để đối chiếu' }),
             ]}
           />
+          <div className="grid2">
+            <Card title="So sánh Organic và Paid Media" sub={pt ? 'Kèm % thay đổi so với kỳ trước' : 'Cộng các kênh đang chọn'}>
+              <DataTable
+                first={{ key: 'metric', label: 'Chỉ số' }}
+                rows={[
+                  { metric: 'Doanh thu', organic: t.organicRevenue, paid: t.paidRevenue, f: vnd, prev: pt && { organic: pt.organicRevenue, paid: pt.paidRevenue } },
+                  { metric: 'Đơn / chuyển đổi', organic: t.organicOrders, paid: t.paidConversions, f: num, prev: pt && { organic: pt.organicOrders, paid: pt.paidConversions } },
+                  { metric: 'Lượt xem / hiển thị', organic: t.organicViews, paid: t.paidImpressions, f: num, prev: pt && { organic: pt.organicViews, paid: pt.paidImpressions } },
+                  { metric: 'Doanh thu / đơn', organic: t.organicOrders ? t.organicRevenue / t.organicOrders : 0, paid: t.paidConversions ? t.paidRevenue / t.paidConversions : 0, f: vnd, prev: pt && { organic: pt.organicOrders ? pt.organicRevenue / pt.organicOrders : 0, paid: pt.paidConversions ? pt.paidRevenue / pt.paidConversions : 0 } },
+                  { metric: 'Doanh thu / 1.000 lượt tiếp cận', organic: t.organicViews ? (t.organicRevenue / t.organicViews) * 1000 : 0, paid: t.paidImpressions ? (t.paidRevenue / t.paidImpressions) * 1000 : 0, f: vnd },
+                  { metric: 'Chi phí', organic: null, paid: t.paidSpend, f: vnd, prev: pt && { organic: null, paid: pt.paidSpend } },
+                  { metric: 'Tỉ trọng doanh thu', organic: share(t) ?? 0, paid: share(t) == null ? 0 : 100 - share(t)!, f: rate },
+                ]}
+                cols={[
+                  { key: 'organic', label: 'Organic', fmt: (v: number | null, r: any) => withDelta(r.f, 'organic', r.metric)(v, r) },
+                  { key: 'paid', label: 'Paid Media', fmt: (v: number | null, r: any) => withDelta(r.f, 'paid', r.metric)(v, r) },
+                ]}
+              />
+              <p className="page-sub" style={{ margin: '8px 0 0' }}>Organic không có cột chi phí trong Sheet nên để "—". Lượt tiếp cận Paid chưa gồm TikTok GMV Max (tab không có cột hiển thị).</p>
+            </Card>
+            <Card title="Cơ cấu doanh thu Organic và Paid Media">
+              <Donut data={[{ name: 'Organic', value: t.organicRevenue }, { name: 'Paid Media', value: t.paidRevenue }]} nameKey="name" valueKey="value" fmt={(v) => `${int(v)}₫`} center="doanh thu" />
+            </Card>
+          </div>
           {data.daily.length > 1 && (
             <Card title="Diễn biến theo ngày" sub="Doanh thu Organic, doanh thu và chi phí quảng cáo">
               <TimeLines data={data.daily} keys={['Doanh thu organic', 'Doanh thu quảng cáo', 'Chi phí quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
@@ -159,7 +183,7 @@ export function OrganicComparePage() {
   const { f, channelLabel, data, loading, error } = useChannels();
   const rows = data?.organic || [];
   return (
-    <PageShell crumbs={['Organic', 'So sánh kênh']} title={`So sánh kênh Organic · ${channelLabel}`} f={f}>
+    <PageShell crumbs={['Organic', 'So sánh kênh']} title="So sánh kênh Organic" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
@@ -208,7 +232,7 @@ export function PaidComparePage() {
   const { f, channelLabel, data, loading, error } = useChannels();
   const rows = data?.paid || [];
   return (
-    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title={`So sánh kênh Paid Media · ${channelLabel}`} f={f}>
+    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title="So sánh kênh Paid Media" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>

@@ -250,8 +250,8 @@ const QUICK_RANGES: [string, string][] = [
   ['all', 'Tối đa'],
 ];
 
-export function PageShell({ crumbs, title, children, f, compare }: { crumbs: string[]; title: string; children: React.ReactNode; f?: ReturnType<typeof useFilters>; compare?: boolean }) {
-  const { company, setCompany, companies, channel, setChannel, channelLabel, triggerRefresh } = useReportContext();
+export function PageShell({ crumbs, title, children, f, compare, channels, adPlatforms }: { crumbs: string[]; title: string; children: React.ReactNode; f?: ReturnType<typeof useFilters>; compare?: boolean; channels?: boolean; adPlatforms?: boolean }) {
+  const { channel, setChannel, channelLabel, platform, setPlatform, triggerRefresh } = useReportContext();
   return (
     <div className="page">
       <div className="topbar">
@@ -263,7 +263,7 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
           ))}
         </div>
         <div className="top-actions">
-          <span className="top-pill">{company} · {channelLabel}</span>
+          {channels && <span className="top-pill">{channelLabel}</span>}
           <button type="button" className="top-pill ai-btn" onClick={triggerRefresh}>↻ Đồng bộ dữ liệu</button>
         </div>
       </div>
@@ -283,18 +283,26 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
         )}
       </div>
       {f && <FilterBar f={f} compare={compare} />}
-      <div className="channel-bar">
-        {CHANNELS.map((c) => (
-          <button key={c.id} type="button" className={'ch-pill' + (channel === c.id ? ' on' : '')} aria-pressed={channel === c.id} onClick={() => setChannel(c.id)}>
-            <span className="ch-dot" style={{ background: channel === c.id ? '#86efac' : c.color }} />
-            {c.label}
-          </button>
-        ))}
-        <span className="ch-sep" />
-        <select className="ch-sel" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Chọn workspace">
-          {companies.map((c) => <option key={c} value={c}>Workspace: {c}</option>)}
-        </select>
-      </div>
+      {channels && (
+        <div className="channel-bar" role="group" aria-label="Chọn kênh">
+          {CHANNELS.map((c) => (
+            <button key={c.id} type="button" className={'ch-pill' + (channel === c.id ? ' on' : '')} aria-pressed={channel === c.id} onClick={() => setChannel(c.id)}>
+              <span className="ch-dot" style={{ background: channel === c.id ? '#86efac' : c.color }} />
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {adPlatforms && (
+        <div className="channel-bar" role="group" aria-label="Chọn nền tảng quảng cáo">
+          {CHANNELS.filter((c) => c.id === 'facebook' || c.id === 'youtube').map((c) => (
+            <button key={c.id} type="button" className={'ch-pill' + (platform === c.id ? ' on' : '')} aria-pressed={platform === c.id} onClick={() => setPlatform(c.id as 'facebook' | 'youtube')}>
+              <span className="ch-dot" style={{ background: platform === c.id ? '#86efac' : c.color }} />
+              {c.label} Ads
+            </button>
+          ))}
+        </div>
+      )}
       {children}
     </div>
   );
