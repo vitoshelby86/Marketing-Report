@@ -103,8 +103,31 @@ export default function Sidebar() {
 
   const toggle = (id: string) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  // Mobile: sidebar là ngăn kéo, đóng lại sau mỗi lần chuyển trang
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => setNavOpen(false), [path]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setNavOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
+  const activeLabel = GROUPS.flatMap((g) => (g.href ? [[g.href, g.label] as [string, string]] : g.items || [])).find(([href]) => href && href === path)?.[1] || (path === '/poscake' ? 'Cài đặt' : '');
+
   return (
-    <aside className="side">
+    <>
+    <div className="mbar">
+      <button type="button" className="mbar-btn" aria-label="Mở menu" aria-expanded={navOpen} aria-controls="side-nav" onClick={() => setNavOpen(true)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      <b>TRÀ DƯỢC VIỆT NAM</b>
+      {activeLabel && <span>{activeLabel}</span>}
+    </div>
+    {navOpen && <div className="side-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />}
+    <aside id="side-nav" className={'side' + (navOpen ? ' open' : '')}>
+      <button type="button" className="side-close" aria-label="Đóng menu" onClick={() => setNavOpen(false)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
       <div className="brand">
         <div className="logo" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -182,5 +205,6 @@ export default function Sidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }
