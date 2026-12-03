@@ -38,7 +38,7 @@ type NavGroup = {
 export default function Sidebar() {
   const path = usePathname();
   const sp = useSearchParams();
-  const { company, platformMeta, dateSpan, rowStats } = useReportContext();
+  const { company, platformMeta, dataSource, dateSpan, rowStats } = useReportContext();
 
   const preserved = ['company', 'platform', 'r', 'f', 't', 'cmp']
     .filter((k) => sp.get(k))
@@ -155,13 +155,13 @@ export default function Sidebar() {
             <span className="dot good" />
             <b>Dữ liệu hôm nay</b>
           </div>
-          <span>Live Sheet · BC_Chung + BC_Sale</span>
+          <span>{dataSource === 'sheet' ? 'Google Sheet · Export Data' : 'Export Data · FB · TT · YT · Organic'}</span>
           <img
             src="/images/sidebar-leaves.jpg"
             alt="Dữ liệu Marketing Report OS"
             className="side-foot-img"
           />
-          <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang đồng bộ 2 sheet…')}</span>
+          <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang nạp dữ liệu export…')}</span>
         </div>
       </div>
     </aside>

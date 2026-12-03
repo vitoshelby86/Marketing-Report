@@ -4,26 +4,95 @@ import { PageShell } from './kit';
 import { int } from './format';
 import { extractSheetId, useReportContext } from '@/lib/context';
 
+const EXPORT_SCHEMAS = [
+  {
+    key: 'fb' as const,
+    name: 'Facebook Ads Export',
+    tab: 'Facebook_Ads',
+    file: '/templates/Facebook_Ads_Export.csv',
+    fields: 'Reporting starts, Reporting ends, Company, Account name, Page name, Campaign name, Ad set name, Ad name, Ad ID, Objective, Placement, Media type, Product code, Creative code, Amount spent (VND), Reach, Impressions, Frequency, CPM, Link clicks, Clicks (all), CTR (all), CPC (all), Messaging conversations started, Post comments, Post reactions, Purchases, Purchase conversion value',
+  },
+  {
+    key: 'tt' as const,
+    name: 'TikTok Ads Export',
+    tab: 'TikTok_Ads',
+    file: '/templates/TikTok_Ads_Export.csv',
+    fields: 'Date, Company, Advertiser name, TikTok account, Campaign name, Ad group name, Ad name, Ad ID, Placement, Creative format, Product code, Creative code, Cost, Impressions, Reach, Clicks, CTR, CPC, CPM, Video views, 6-second video views, Video average play time, Likes, Comments, Profile visits, Complete payment, Complete payment value',
+  },
+  {
+    key: 'yt' as const,
+    name: 'YouTube Ads Export',
+    tab: 'YouTube_Ads',
+    file: '/templates/YouTube_Ads_Export.csv',
+    fields: 'Day, Company, Account, YouTube channel, Campaign, Ad group, Ad, Ad ID, Ad format, Product code, Creative code, Cost, Impressions, Views, View rate, Avg. CPV, Watch time (hours), Earned subscribers, Clicks, CTR, Conversions, Conv. value',
+  },
+  {
+    key: 'org' as const,
+    name: 'Organic Orders Export',
+    tab: 'Organic_Orders',
+    file: '/templates/Organic_Orders_Export.csv',
+    fields: 'Order ID, Order date, Company, Channel, Page / Store, Customer name, Phone, Province, Product name, Product code, Quantity, Gross sales, Discount, Shipping fee, Revenue, Status',
+  },
+];
+
 export default function PoscakePanel() {
-  const { sheetId, adsTab, saleTab, connectSheet, resetDefaultSheet } = useReportContext();
+  const { sheetId, fbTab, ttTab, ytTab, orgTab, dataSource, connectSheet, resetDefaultExports, triggerRefresh } = useReportContext();
 
   const [sheetInput, setSheetInput] = useState('');
-  const [adsTabInput, setAdsTabInput] = useState('BC_Chung');
-  const [saleTabInput, setSaleTabInput] = useState('BC_Sale');
+  const [fbTabInput, setFbTabInput] = useState('Facebook_Ads');
+  const [ttTabInput, setTtTabInput] = useState('TikTok_Ads');
+  const [ytTabInput, setYtTabInput] = useState('YouTube_Ads');
+  const [orgTabInput, setOrgTabInput] = useState('Organic_Orders');
   const [sheetBusy, setSheetBusy] = useState(false);
   const [sheetMsg, setSheetMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [sheetInfo, setSheetInfo] = useState<any>(null);
+  const [uploadMsg, setUploadMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [uploadedKeys, setUploadedKeys] = useState<string[]>([]);
 
   useEffect(() => {
     if (sheetId) setSheetInput(`https://docs.google.com/spreadsheets/d/${sheetId}/edit`);
-    if (adsTab) setAdsTabInput(adsTab);
-    if (saleTab) setSaleTabInput(saleTab);
-  }, [sheetId, adsTab, saleTab]);
+    if (fbTab) setFbTabInput(fbTab);
+    if (ttTab) setTtTabInput(ttTab);
+    if (ytTab) setYtTabInput(ytTab);
+    if (orgTab) setOrgTabInput(orgTab);
+  }, [sheetId, fbTab, ttTab, ytTab, orgTab]);
+
+  useEffect(() => {
+    fetch('/api/import').then((r) => r.json()).then((j) => setUploadedKeys(j.uploaded || [])).catch(() => {});
+  }, []);
+
+  const handleUploadCsv = async (key: 'fb' | 'tt' | 'yt' | 'org', file?: File) => {
+    if (!file) return;
+    const csv = await file.text();
+    const r = await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: key, csv }),
+    }).then((x) => x.json());
+    if (!r.ok) {
+      setUploadMsg({ ok: false, text: r.message || 'Lỗi đọc file CSV' });
+      return;
+    }
+    setUploadedKeys(r.uploaded || []);
+    setUploadMsg({ ok: true, text: `Đã nạp file ${file.name} (${int(r.info?.adsRows)} dòng Ads · ${int(r.info?.saleRows)} đơn).` });
+    triggerRefresh();
+  };
+
+  const handleClearUploads = async () => {
+    await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'clear' }),
+    });
+    setUploadedKeys([]);
+    setUploadMsg({ ok: true, text: 'Đã khôi phục toàn bộ về 4 file export mẫu chuẩn.' });
+    triggerRefresh();
+  };
 
   const handleTestSheet = async () => {
     const extracted = extractSheetId(sheetInput);
     if (!extracted) {
-      setSheetMsg({ ok: false, text: 'Link hoặc ID Google Sheet không hợp lệ. Hãy copy toàn bộ URL từ thanh địa chỉ trình duyệt.' });
+      setSheetMsg({ ok: false, text: 'Link hoặc ID Google Sheet không hợp lệ.' });
       return;
     }
     setSheetBusy(true);
@@ -34,8 +103,10 @@ export default function PoscakePanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sheetId: extracted,
-          adsTab: adsTabInput || 'BC_Chung',
-          saleTab: saleTabInput || 'BC_Sale',
+          fbTab: fbTabInput || 'Facebook_Ads',
+          ttTab: ttTabInput || 'TikTok_Ads',
+          ytTab: ytTabInput || 'YouTube_Ads',
+          orgTab: orgTabInput || 'Organic_Orders',
         }),
       }).then((x) => x.json());
       if (!r.ok) {
@@ -46,7 +117,7 @@ export default function PoscakePanel() {
       setSheetInfo(r);
       setSheetMsg({
         ok: true,
-        text: `Kết nối thành công · Đọc được ${int(r.adsRows)} dòng quảng cáo (${adsTabInput}) và ${int(r.saleRows)} đơn hàng (${saleTabInput}) · Thời gian: ${r.minDate} → ${r.maxDate}`,
+        text: `Kết nối thành công · ${int(r.adsRows)} dòng Ads và ${int(r.saleRows)} đơn hàng (${r.minDate} → ${r.maxDate})`,
       });
     } catch (e: any) {
       setSheetMsg({ ok: false, text: String(e?.message || e) });
@@ -61,53 +132,100 @@ export default function PoscakePanel() {
       setSheetMsg({ ok: false, text: 'Vui lòng nhập Link hoặc ID Google Sheet hợp lệ trước khi lưu.' });
       return;
     }
-    connectSheet(extracted, adsTabInput || 'BC_Chung', saleTabInput || 'BC_Sale');
+    connectSheet(extracted, {
+      fbTab: fbTabInput || 'Facebook_Ads',
+      ttTab: ttTabInput || 'TikTok_Ads',
+      ytTab: ytTabInput || 'YouTube_Ads',
+      orgTab: orgTabInput || 'Organic_Orders',
+    });
     setSheetMsg({
       ok: true,
-      text: `Đã lưu kết nối 2 sheet (${adsTabInput} & ${saleTabInput})! Toàn bộ 15 trang báo cáo đã tự động đồng bộ dữ liệu thật.`,
+      text: 'Đã kết nối Google Sheet mới! Toàn bộ báo cáo đã tự động đồng bộ.',
     });
   };
 
-  const handleResetDefault = () => {
-    resetDefaultSheet();
+  const handleResetExport = () => {
+    resetDefaultExports();
+    setSheetInput('');
     setSheetInfo(null);
-    setSheetMsg({ ok: true, text: 'Đã khôi phục kết nối Google Sheet mặc định (BC_Chung & BC_Sale).' });
-  };
-
-  const [form, setForm] = useState({ key: '', shop: '' });
-  const [busy, setBusy] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [res, setRes] = useState<any>(null);
-
-  const call = async (action: 'test' | 'sync') => {
-    setBusy(action); setMsg(null);
-    try {
-      const r = await fetch('/api/poscake', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...form }) }).then((x) => x.json());
-      if (!r.ok) { setMsg({ ok: false, text: r.message || 'Có lỗi xảy ra' }); return; }
-      if (action === 'test') setMsg({ ok: true, text: `Kết nối Poscake OK${r.total != null ? ` · ${int(r.total)} đơn trong shop` : ''}` });
-      else { setRes(r); setMsg({ ok: true, text: `Đã lấy ${int(r.fetched)} đơn trong 7 ngày gần nhất` }); }
-    } catch (e: any) {
-      setMsg({ ok: false, text: String(e?.message || e) });
-    } finally { setBusy(''); }
+    setSheetMsg({ ok: true, text: 'Đã chuyển về sử dụng bộ file Export chuẩn (Facebook, TikTok, YouTube, Organic).' });
   };
 
   return (
-    <PageShell crumbs={['Kết nối', 'Google Sheets & Poscake']} title="Kết nối dữ liệu (2 Sheet BC_Chung & BC_Sale)">
+    <PageShell crumbs={['Cài đặt', 'Nguồn dữ liệu Export']} title="Cài đặt · Export Data Đa Nền Tảng">
       <section className="card">
         <header>
           <div>
             <h3>
-              1. Kết nối Google Sheets (Chỉ lấy dữ liệu từ 2 sheet: BC_Chung & BC_Sale){' '}
-              <span className="pill on">Đang dùng Live Sheet</span>
+              1. Bộ File Mẫu Export & Tải lên trực tiếp (Facebook · TikTok · YouTube · Organic){' '}
+              <span className={'pill ' + (dataSource === 'export' ? 'on' : 'off')}>
+                {dataSource === 'export' ? 'Đang dùng Export Data' : 'Đang dùng Google Sheet mới'}
+              </span>
             </h3>
             <p>
-              Tool tự động khớp <b>Ads ID</b> & <b>Campaign</b> giữa sheet quảng cáo (<code>BC_Chung</code>) và sheet đơn hàng (<code>BC_Sale</code>), tách mã sản phẩm, media, mã content từ tên camp và nhận diện khách mới/cũ qua SĐT.
+              Tải 4 file CSV mẫu chuẩn bên dưới để đưa lên Google Drive (tạo Google Sheet mới gồm 4 tab) hoặc tải trực tiếp file export mới từ Ads Manager vào đây.
+            </p>
+          </div>
+        </header>
+
+        <div className="tablewrap" style={{ marginBottom: 12 }}>
+          <table className="mini">
+            <thead>
+              <tr>
+                <th>Nền tảng / Nhóm</th>
+                <th>Tên tab Google Sheet</th>
+                <th>Các trường dữ liệu chuẩn</th>
+                <th>Tải mẫu & Upload</th>
+              </tr>
+            </thead>
+            <tbody>
+              {EXPORT_SCHEMAS.map((s) => (
+                <tr key={s.key}>
+                  <td><b>{s.name}</b></td>
+                  <td><code>{s.tab}</code></td>
+                  <td style={{ fontSize: 11.5, color: '#475569', maxWidth: 480 }}>{s.fields}</td>
+                  <td>
+                    <div className="row" style={{ margin: 0, gap: 6 }}>
+                      <a href={s.file} download className="top-pill" style={{ textDecoration: 'none', fontSize: 12 }}>Tải CSV mẫu</a>
+                      <label className="top-pill" style={{ cursor: 'pointer', fontSize: 12, margin: 0 }}>
+                        {uploadedKeys.includes(s.key) ? 'Đã nạp CSV ✓' : 'Upload CSV'}
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          style={{ display: 'none' }}
+                          onChange={(e) => handleUploadCsv(s.key, e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {uploadedKeys.length > 0 && (
+          <button type="button" onClick={handleClearUploads}>Xóa file vừa upload (về mẫu chuẩn)</button>
+        )}
+        {uploadMsg && <p className={uploadMsg.ok ? 'okbox' : 'warn'}>{uploadMsg.text}</p>}
+      </section>
+
+      <section className="card">
+        <header>
+          <div>
+            <h3>
+              2. Kết nối Google Sheet mới trên Google Drive{' '}
+              <span className={'pill ' + (dataSource === 'sheet' ? 'on' : 'off')}>
+                {dataSource === 'sheet' ? 'Đang dùng Live Sheet' : 'Chưa gắn Sheet'}
+              </span>
+            </h3>
+            <p>
+              Sau khi upload 4 file CSV mẫu lên Google Drive thành 1 Google Sheet mới (bật chia sẻ “Bất kỳ ai có đường liên kết đều có thể xem”), dán link tại đây để đồng bộ tự động.
             </p>
           </div>
         </header>
 
         <div className="fld">
-          <span>Đường link Google Sheets (Bật chia sẻ “Bất kỳ ai có đường liên kết đều có thể xem”)</span>
+          <span>Đường link Google Sheets mới</span>
           <div className="fld-row">
             <input
               type="text"
@@ -119,67 +237,37 @@ export default function PoscakePanel() {
         </div>
 
         <div className="row wrap">
-          <label>
-            Sheet Quảng cáo
-            <input type="text" style={{ width: 150 }} value={adsTabInput} onChange={(e) => setAdsTabInput(e.target.value)} />
-          </label>
-          <label>
-            Sheet Bán hàng
-            <input type="text" style={{ width: 150 }} value={saleTabInput} onChange={(e) => setSaleTabInput(e.target.value)} />
-          </label>
+          <label>Tab Facebook <input type="text" style={{ width: 140 }} value={fbTabInput} onChange={(e) => setFbTabInput(e.target.value)} /></label>
+          <label>Tab TikTok <input type="text" style={{ width: 140 }} value={ttTabInput} onChange={(e) => setTtTabInput(e.target.value)} /></label>
+          <label>Tab YouTube <input type="text" style={{ width: 140 }} value={ytTabInput} onChange={(e) => setYtTabInput(e.target.value)} /></label>
+          <label>Tab Organic <input type="text" style={{ width: 140 }} value={orgTabInput} onChange={(e) => setOrgTabInput(e.target.value)} /></label>
         </div>
 
         <div className="row">
           <button type="button" disabled={sheetBusy} onClick={handleTestSheet}>
-            {sheetBusy ? 'Đang kiểm tra…' : 'Kiểm tra kết nối 2 sheet'}
+            {sheetBusy ? 'Đang kiểm tra…' : 'Kiểm tra kết nối Sheet'}
           </button>
           <button type="button" className="primary" disabled={sheetBusy} onClick={handleApplySheet}>
             Kết nối & Áp dụng ngay
           </button>
-          <button type="button" onClick={handleResetDefault}>
-            Khôi phục Sheet mặc định
-          </button>
+          {sheetId && (
+            <button type="button" onClick={handleResetExport}>
+              Dùng bộ Export mẫu nội bộ
+            </button>
+          )}
         </div>
 
         {sheetMsg && <p className={sheetMsg.ok ? 'okbox' : 'warn'}>{sheetMsg.text}</p>}
 
         {sheetInfo && (
           <ul className="kv" style={{ marginTop: 10 }}>
-            <li><b>Sheet 1 ({adsTabInput})</b><span>{int(sheetInfo.adsRows)} dòng chỉ số quảng cáo</span></li>
-            <li><b>Sheet 2 ({saleTabInput})</b><span>{int(sheetInfo.saleRows)} đơn hàng (đã gộp dòng sản phẩm con)</span></li>
-            <li><b>Công ty / Brand phát hiện</b><span>{sheetInfo.companies.join(' · ')}</span></li>
-            <li><b>Nền tảng có dữ liệu</b><span>{sheetInfo.platforms.join(', ')}</span></li>
-            <li><b>Khoảng ngày dữ liệu</b><span>{sheetInfo.minDate} → {sheetInfo.maxDate}</span></li>
+            <li><b>Tổng dòng quảng cáo</b><span>{int(sheetInfo.adsRows)} dòng (FB · TT · YT)</span></li>
+            <li><b>Tổng đơn hàng</b><span>{int(sheetInfo.saleRows)} đơn (Paid + Organic)</span></li>
+            <li><b>Nền tảng phát hiện</b><span>{sheetInfo.platforms.join(', ')}</span></li>
+            <li><b>Khoảng ngày</b><span>{sheetInfo.minDate} → {sheetInfo.maxDate}</span></li>
           </ul>
         )}
-
-        <div className="note" style={{ marginTop: 10 }}>
-          <b>Quy tắc khớp dữ liệu tự động:</b>
-          <br />• <b>BC_Chung</b>: Đọc <code>Ngày</code>, <code>Tên camp</code> (tự tách mã SP như <code>5101</code>, media <code>Video/Ảnh</code>, mã content <code>V001/V002</code>), <code>Ngân sách</code>, <code>Reach</code>, <code>Tần suất</code>, <code>CPM</code>, <code>Số click</code>, <code>CTR</code>, <code>Số comment</code>, <code>Số inbox</code>, <code>Ads ID</code>, <code>Page</code>, <code>Hình thức</code>, <code>Tài khoản</code>.
-          <br />• <b>BC_Sale</b>: Tự động gộp các dòng sản phẩm thuộc cùng <code>Mã đơn hàng</code>, khớp <code>Ad Id / UTM ID / Campaign Name</code> sang <code>BC_Chung</code> để tính CPO, ROAS (Facebook), ROI % (TikTok), CPV (YouTube) và tự nhận diện khách mới / quay lại theo <code>Số điện thoại</code>.
-        </div>
       </section>
-
-      <section className="card">
-        <header><div><h3>2. Đồng bộ xem trước từ Poscake API</h3><p>Key và Shop ID chỉ dùng cho lần gọi này, không được lưu trên server.</p></div></header>
-        <div className="row wrap">
-          <label>API key<input type="password" autoComplete="off" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} /></label>
-          <label>Shop ID<input type="text" inputMode="numeric" autoComplete="off" value={form.shop} onChange={(e) => setForm({ ...form, shop: e.target.value })} /></label>
-          <button disabled={!!busy} onClick={() => call('test')}>{busy === 'test' ? 'Đang kiểm tra…' : 'Kiểm tra kết nối'}</button>
-          <button className="primary" disabled={!!busy} onClick={() => call('sync')}>{busy === 'sync' ? 'Đang đồng bộ…' : 'Đồng bộ ngay'}</button>
-        </div>
-        {msg && <p className={msg.ok ? 'okbox' : 'warn'}>{msg.text}</p>}
-      </section>
-
-      {res && (
-        <section className="card">
-          <header><div><h3>Kết quả đơn hàng Poscake</h3><p>{int(res.closed)} đơn chốt · doanh thu {int(res.revenue)} (không tính đơn mới, hủy, xóa)</p></div></header>
-          <table className="mini"><thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Trạng thái</th><th>Khách</th><th>Tỉnh</th><th>Doanh thu</th></tr></thead>
-            <tbody>{res.rows.map((r: any) => (
-              <tr key={r.id}><td>{r.id}</td><td>{r.time ? new Date(r.time).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '–'}</td><td>{r.status}</td><td>{r.name || '–'}</td><td>{r.province || '–'}</td><td>{int(r.revenue)}</td></tr>
-            ))}</tbody></table>
-        </section>
-      )}
     </PageShell>
   );
 }

@@ -85,16 +85,16 @@ const TABS: [string, string][] = [
 ];
 
 const SRC_NOTE: Record<string, string> = {
-  region: 'Doanh số và số đơn theo vùng miền từ cột Tỉnh/Thành phố trên BC_Sale.',
-  category: 'Doanh số và số đơn theo mã sản phẩm chính của đơn hàng trên BC_Sale.',
-  account: 'Chi phí theo tài khoản quảng cáo (BC_Chung); doanh số của các đơn gắn được vào camp thuộc tài khoản đó.',
-  page: 'Chi phí theo page (BC_Chung), doanh số theo page của đơn (BC_Sale).',
-  format: 'Hình thức chạy lấy từ cột Hình thức / tên camp trên BC_Chung (Purchase, Mess, Mess sale...).',
-  media: 'Media lấy từ tên camp trên BC_Chung (Video, Hình ảnh).',
-  product: 'Mã sản phẩm lấy từ tên camp (BC_Chung) và tên sản phẩm (BC_Sale).',
-  creative: 'Mã media (creative) lấy từ cột Mã content / tên camp trên BC_Chung.',
-  source: 'Nguồn đơn trên BC_Sale; chi phí quảng cáo tính theo nền tảng trên BC_Chung.',
-  campaign: 'Theo camp quảng cáo trên BC_Chung và đơn khớp Ad Id / Campaign từ BC_Sale.',
+  region: 'Doanh số và số đơn theo vùng miền từ cột Province trên file Organic Orders Export.',
+  category: 'Doanh số và số đơn theo mã sản phẩm chính từ dữ liệu Export.',
+  account: 'Chi phí theo tài khoản quảng cáo và đơn chuyển đổi từ file Export của nền tảng.',
+  page: 'Chi phí và doanh thu theo Page / Kênh trên file Export.',
+  format: 'Hình thức chạy / mục tiêu (Messages, Purchases, In-Stream, Shorts...) từ file Export.',
+  media: 'Media / Creative format (Video, Carousel, Hình ảnh, Short) từ file Export.',
+  product: 'Mã sản phẩm (Product code) từ file Export.',
+  creative: 'Mã creative (Creative code) từ file Export.',
+  source: 'Kênh nguồn đơn (Facebook, Shopee, TikTok, Zalo...) từ file Organic Orders Export.',
+  campaign: 'Hiệu suất chi tiết từng Campaign từ file Export.',
 };
 
 const MET: { key: string; label: string; unit: string; get: (r: any) => number; lowerBetter?: boolean }[] = [
@@ -252,7 +252,7 @@ export default function Overview() {
 
           {data.organicVsPaid && (
             <div className="grid2">
-              <Card title="So sánh Organic vs Paid Media" sub="Đối chiếu đơn gắn QC (Paid) và đơn không gắn QC (Organic) từ BC_Chung & BC_Sale">
+              <Card title="So sánh Organic vs Paid Media" sub="Đối chiếu đơn chuyển đổi từ Paid Ads Export và đơn từ Organic Orders Export">
                 <DataTable
                   first={{ key: 'label', label: 'Nhóm kênh' }}
                   rows={[data.organicVsPaid.paid, data.organicVsPaid.organic]}
@@ -289,7 +289,7 @@ export default function Overview() {
           )}
 
           <div className="exec-row2">
-            <Card title="Diễn biến hiệu suất theo ngày" sub={`${dmyFull(data.range.from)} – ${dmyFull(data.range.to)} · BC_Chung & BC_Sale`}>
+            <Card title="Diễn biến hiệu suất theo ngày" sub={`${dmyFull(data.range.from)} – ${dmyFull(data.range.to)} · Export Data`}>
               <div className="mtabs">
                 {DAILY_METRICS.map((m) => (
                   <button key={m.key} type="button" className={dailyKey === m.key ? 'on' : ''} onClick={() => setDailyKey(m.key)}>
@@ -314,7 +314,7 @@ export default function Overview() {
               </ResponsiveContainer>
             </Card>
 
-            <Card title="Cơ cấu khách & nguồn đơn" sub="Phân tách từ SĐT & Ad Id trên BC_Sale">
+            <Card title="Cơ cấu khách & nguồn đơn" sub="Phân tách từ dữ liệu Paid & Organic Export">
               <div className="goal-list">
                 <div>
                   <div className="goal-item-top"><b>Khách mới</b><span>{int(totals.new_orders)} đơn · {money(totals.new_revenue)}</span></div>
@@ -340,9 +340,9 @@ export default function Overview() {
               </div>
             </Card>
 
-            <Card title="Tổng hợp chỉ số 2 sheet" sub="Đối soát BC_Chung & BC_Sale">
+            <Card title="Tổng hợp chỉ số Export" sub="Đối soát Paid Ads & Organic Orders">
               <table className="mini">
-                <thead><tr><th>Chỉ số</th><th style={{ textAlign: 'right' }}>Giá trị thực tế</th></tr></thead>
+                <thead><tr><th>Chỉ số</th><th style={{ textAlign: 'right' }}>Giá trị</th></tr></thead>
                 <tbody>
                   <tr><td>Ngân sách Ads</td><td style={{ textAlign: 'right', fontWeight: 700 }}>{money(totals.spend)}</td></tr>
                   <tr><td>Hiển thị / Click</td><td style={{ textAlign: 'right' }}>{int(totals.impressions)} / {int(totals.clicks)}</td></tr>
@@ -351,15 +351,9 @@ export default function Overview() {
                   <tr><td>Doanh số thực</td><td style={{ textAlign: 'right', fontWeight: 700, color: '#0e7a48' }}>{money(totals.revenue)}</td></tr>
                 </tbody>
               </table>
-              {totals.orders > 0 && totals.ads_orders < totals.orders * 0.2 ? (
-                <div className="callout-warn">
-                  Hiện có <b>{int(totals.nonad_orders)}/{int(totals.orders)}</b> đơn trên BC_Sale chưa gắn Ad Id khớp sang BC_Chung.
-                </div>
-              ) : (
-                <div className="callout-ok">
-                  Đã khớp <b>{int(totals.ads_orders)}/{int(totals.orders)}</b> đơn có Ad Id sang BC_Chung.
-                </div>
-              )}
+              <div className="callout-ok">
+                Đã ghi nhận <b>{int(totals.ads_orders)}</b> đơn Paid Media và <b>{int(totals.nonad_orders)}</b> đơn Organic.
+              </div>
             </Card>
           </div>
 
@@ -405,7 +399,7 @@ export default function Overview() {
           </div>
 
           <div className="exec-row4">
-            <Card title="Hiệu suất theo Page" sub="Đối chiếu chi phí BC_Chung & doanh thu BC_Sale">
+            <Card title="Hiệu suất theo Page / Kênh" sub="Đối chiếu chi phí & doanh thu từ file Export">
               <DataTable
                 first={{ key: 'label', label: 'Page' }}
                 rows={byPage}
@@ -423,31 +417,31 @@ export default function Overview() {
               />
             </Card>
 
-            <Card title="Nhận định từ dữ liệu thực tế" sub="Tự động tổng hợp từ BC_Chung & BC_Sale">
+            <Card title="Nhận định từ dữ liệu Export" sub="Tự động tổng hợp từ Facebook · TikTok · YouTube · Organic">
               <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.55 }}>
-                Tổng ngân sách đạt <b>{money(totals.spend)}₫</b> trên <b>{int(byPage.filter((p) => p.spend > 0).length)}</b> page, mang về <b>{int(totals.orders)}</b> đơn chốt (<b>{money(totals.revenue)}₫</b>).
+                Tổng ngân sách đạt <b>{money(totals.spend)}₫</b> trên <b>{int(byPage.filter((p) => p.spend > 0).length)}</b> page/kênh, mang về <b>{int(totals.orders)}</b> đơn (<b>{money(totals.revenue)}₫</b>).
               </p>
               <div className="ai-diag">
                 <div className="ai-col good">
                   <h4>Điểm tích cực</h4>
                   <ul>
-                    {topPage && <li>Page <b>{topPage.label}</b> dẫn đầu doanh thu ({money(topPage.revenue)}₫).</li>}
+                    {topPage && <li>Page/Kênh <b>{topPage.label}</b> dẫn đầu doanh thu ({money(topPage.revenue)}₫).</li>}
                     <li>AOV đạt <b>{money(totals.aov)}₫</b> ({int(totals.new_orders)} khách mới).</li>
-                    <li>Tỉ lệ hoàn hiện tại: <b>{pct(totals.return_rate)}</b>.</li>
+                    <li>ROAS đạt <b>{dec(totals.roas)}</b> · tỉ lệ hoàn <b>{pct(totals.return_rate)}</b>.</li>
                   </ul>
                 </div>
                 <div className="ai-col warn">
                   <h4>Cần lưu ý</h4>
                   <ul>
-                    <li>BC_Sale hiện có dữ liệu 4 ngày ({int(totals.orders)} đơn), nên ROAS tổng đang là <b>{dec(totals.roas)}</b>.</li>
-                    {highSpendNoOrder && <li><b>{highSpendNoOrder.label}</b> chi {money(highSpendNoOrder.spend)}₫ chưa có đơn khớp.</li>}
+                    <li>CP/DS hiện tại là <b>{pct(totals.cp_rev)}</b> · CPO <b>{money(totals.cpo)}₫</b>.</li>
+                    {highSpendNoOrder && <li><b>{highSpendNoOrder.label}</b> chi {money(highSpendNoOrder.spend)}₫ chưa có đơn chuyển đổi.</li>}
                   </ul>
                 </div>
                 <div className="ai-col act">
                   <h4>Đề xuất</h4>
                   <ul>
-                    <li>Bổ sung đủ ngày trên BC_Sale để đối chiếu ROAS cùng kỳ với BC_Chung.</li>
-                    <li>Gắn đủ cột <code>Ad Id</code> trên Poscake để giảm {int(totals.nonad_orders)} đơn ngoài QC.</li>
+                    <li>Tải hoặc upload thêm file Export mới nhất tại mục <b>Cài đặt</b>.</li>
+                    <li>Tập trung ngân sách vào các camp có ROAS cao hơn trung bình ({dec(totals.roas)}).</li>
                   </ul>
                 </div>
               </div>

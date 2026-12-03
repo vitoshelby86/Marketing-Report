@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { parseCsv, toIsoDate, toNum } from './csv';
 import { PlatformId, normalizePlatform } from './platformConfig';
 
@@ -81,12 +83,35 @@ export interface SaleOrder {
 export interface DatasetBundle {
   ads: AdsRow[];
   orders: SaleOrder[];
-  source: 'sheet';
+  source: 'sheet' | 'export';
   error?: string;
 }
 
+export interface ExportTabConfig {
+  fbTab?: string | null;
+  ttTab?: string | null;
+  ytTab?: string | null;
+  orgTab?: string | null;
+}
+
 const SHEET_CACHE = new Map<string, { ts: number; bundle: DatasetBundle }>();
+const UPLOADED_CSV = new Map<string, string>();
 const CACHE_TTL_MS = 60_000;
+
+export function setUploadedExportCsv(key: 'fb' | 'tt' | 'yt' | 'org', csvText: string) {
+  if (!csvText.trim()) UPLOADED_CSV.delete(key);
+  else UPLOADED_CSV.set(key, csvText);
+  SHEET_CACHE.clear();
+}
+
+export function clearUploadedExports() {
+  UPLOADED_CSV.clear();
+  SHEET_CACHE.clear();
+}
+
+export function getUploadedExportKeys() {
+  return Array.from(UPLOADED_CSV.keys());
+}
 
 function isSheetError(raw: any): boolean {
   const s = String(raw || '').trim();
@@ -164,51 +189,47 @@ function cleanAdId(raw: any): string {
   return s.replace(/\.0$/, '');
 }
 
-function parseBCChung(rows: Record<string, string>[]): AdsRow[] {
-  const out: AdsRow[] = [];
+function parsePlatformExport(rows: Record<string, string>[], platform: PlatformId): { ads: AdsRow[]; orders: SaleOrder[] } {
+  const ads: AdsRow[] = [];
+  const orders: SaleOrder[] = [];
+  let seq = 1;
+
   for (const r of rows) {
-    const date = toIsoDate(r['ngày'] || r['date'] || r['ngay']);
-    const camp = String(r['tên camp'] || r['campaign'] || r['campaign name'] || '').trim();
+    const date = toIsoDate(r['reporting starts'] || r['date'] || r['day'] || r['ngày']);
+    const camp = String(r['campaign name'] || r['campaign'] || r['tên camp'] || '').trim();
     if (!date || !camp || isSheetError(camp)) continue;
 
     const parsed = parseCampaignParts(camp);
-    const spend = toNum(r['ngân sách'] || r['spend'] || r['chi phí']);
+    const company = String(r['company'] || r['công ty'] || 'Santony Group').trim() || 'Santony Group';
+    const account = String(r['account name'] || r['advertiser name'] || r['account'] || r['tài khoản'] || 'Inhouse').trim();
+    const page = normalizePageName(r['page name'] || r['tiktok account'] || r['youtube channel'] || r['page']) || 'Khác';
+    const adId = cleanAdId(r['ad id'] || r['ads id'] || r['ad_id']);
+    const adName = String(r['ad name'] || r['ad'] || '').trim();
+    const ad = adName ? adName : adId ? `${camp} · #${adId.slice(-4)}` : camp;
+    const format = String(r['objective'] || r['creative format'] || r['ad format'] || r['hình thức'] || parsed.format || 'Conversion').trim();
+    const media = String(r['media type'] || r['creative format'] || r['ad format'] || parsed.media || 'Video').trim();
+    const product = String(r['product code'] || parsed.product || 'Khác').trim();
+    const creative = String(r['creative code'] || r['mã content'] || parsed.creative || 'Khác').trim();
+    const placement = String(r['placement'] || (platform === 'facebook' ? 'Facebook · Feed' : platform === 'tiktok' ? 'TikTok · For You Feed' : 'YouTube · In-Stream')).trim();
+
+    const spend = toNum(r['amount spent (vnd)'] || r['cost'] || r['spend'] || r['ngân sách']);
     const reach = toNum(r['reach']);
-    const freq = toNum(r['tần suất'] || r['frequency']);
-    const cpm = toNum(r['cpm']);
-    const tk = String(r['tk'] || '').trim().toUpperCase();
-    let impressions = toNum(r['impressions'] || r['hiển thị']);
-    if (!impressions) {
-      if (reach > 0 && freq > 0) impressions = Math.round(reach * freq);
-      else if (cpm >= 1000 && tk !== 'USD' && spend > 0) impressions = Math.round((spend / cpm) * 1000);
-    }
+    const impressions = toNum(r['impressions'] || r['hiển thị']);
+    const clicks = toNum(r['link clicks'] || r['clicks'] || r['số click']);
+    const clicksAll = toNum(r['clicks (all)']) || clicks;
+    const inbox = toNum(r['messaging conversations started'] || r['số inbox'] || r['inbox']);
+    const comments = toNum(r['post comments'] || r['comments'] || r['số comment']);
+    const likes = toNum(r['post reactions'] || r['likes'] || r['số like']);
+    const views = toNum(r['video views'] || r['views'] || r['lượt xem']);
+    const views6s = toNum(r['6-second video views'] || r['views_6s']);
+    const profileVisits = toNum(r['profile visits'] || r['profile_visits']);
+    const watchTime = toNum(r['watch time (hours)'] || r['watch_time']);
+    const subscribers = toNum(r['earned subscribers'] || r['subscribers']);
 
-    const clicks = toNum(r['số click'] || r['clicks'] || r['link_clicks']);
-    const clicksAll = toNum(r['clicks_all'] || r['click (tất cả)']) || clicks;
-    const comments = toNum(r['số comment'] || r['comments']);
-    const inbox = toNum(r['số inbox'] || r['inbox']);
-    const likes = toNum(r['số like'] || r['likes'] || r['reactions']);
-    const adId = cleanAdId(r['ads id'] || r['ad id'] || r['ad_id']);
-    const page = normalizePageName(r['page'] || r['channel']) || 'Khác';
-    const rawCreative = String(r['mã content'] || r['creative'] || parsed.creative || '').trim();
-    const creative = rawCreative && !isSheetError(rawCreative) ? rawCreative : 'Khác';
-    const leadsPhone = toNum(r['tổng sđt'] || r['leads']);
-    const sheetOrdersRev = toNum(r['doanh số']);
-    const sheetRevenue = toNum(r['doanh thu']);
-    const rawFormat = String(r['hình thức'] || r['format'] || parsed.format || '').trim();
-    const format = rawFormat && !isSheetError(rawFormat) ? rawFormat : 'Khác';
-    const rawAccount = String(r['tài khoản'] || r['account'] || '').trim();
-    const account = rawAccount && !isSheetError(rawAccount) ? rawAccount : 'Khác';
-    const company = normalizePageName(r['công ty'] || r['company'] || page) || 'Khác';
-    const platform = r['platform'] || r['nền tảng'] ? normalizePlatform(r['platform'] || r['nền tảng']) : detectPlatformFromText(`${camp} ${format}`);
+    const convCount = Math.round(toNum(r['purchases'] || r['complete payment'] || r['conversions']));
+    const convValue = toNum(r['purchase conversion value'] || r['complete payment value'] || r['conv. value']);
 
-    const views = toNum(r['views'] || r['lượt xem']);
-    const views6s = toNum(r['views_6s']);
-    const profileVisits = toNum(r['profile_visits']);
-    const watchTime = toNum(r['watch_time']);
-    const subscribers = toNum(r['subscribers']);
-
-    out.push({
+    ads.push({
       company,
       platform,
       date,
@@ -216,13 +237,13 @@ function parseBCChung(rows: Record<string, string>[]): AdsRow[] {
       page,
       campaign: camp,
       ad_id: adId,
-      ad: adId ? `${camp} · #${adId.slice(-4)}` : camp,
+      ad,
       format,
-      media: parsed.media || 'Khác',
-      product: parsed.product || 'Khác',
+      media,
+      product,
       creative,
       source: platform === 'facebook' ? 'Facebook' : platform === 'tiktok' ? 'TikTok' : 'YouTube',
-      placement: platform === 'facebook' ? 'Facebook · Feed' : platform === 'tiktok' ? 'TikTok · For You Feed' : 'YouTube · In-Stream',
+      placement,
       spend,
       impressions,
       reach,
@@ -231,131 +252,124 @@ function parseBCChung(rows: Record<string, string>[]): AdsRow[] {
       comments,
       inbox,
       likes,
-      leads_phone: leadsPhone,
+      leads_phone: 0,
       views,
       views_6s: views6s,
       profile_visits: profileVisits,
       watch_time: watchTime,
       subscribers,
-      sheet_orders_rev: sheetOrdersRev,
-      sheet_revenue: sheetRevenue,
+      sheet_orders_rev: convValue,
+      sheet_revenue: convValue,
     });
+
+    if (convCount > 0) {
+      const perOrderRev = convValue / convCount;
+      for (let i = 0; i < convCount; i++) {
+        orders.push({
+          order_id: `PAID_${platform.toUpperCase()}_${seq++}`,
+          company,
+          platform,
+          date,
+          hour: -1,
+          creator: account,
+          customer_name: `Khách ${platform.toUpperCase()} #${seq}`,
+          phone: '',
+          province: 'Khác',
+          region: 'Khác',
+          source: platform === 'facebook' ? 'Facebook' : platform === 'tiktok' ? 'TikTok' : 'YouTube',
+          source_name: `${platform} / ${page}`,
+          page,
+          page_id: '',
+          campaign: camp,
+          campaign_id: '',
+          ad_id: adId,
+          utm_id: adId,
+          cod: perOrderRev,
+          discount: 0,
+          shipping: 0,
+          gross_sales: perOrderRev,
+          revenue: perOrderRev,
+          returned_qty: 0,
+          returned_rev: 0,
+          is_returned: false,
+          is_cancelled: false,
+          items: [{ name: `Sản phẩm ${product}`, code: product, qty: 1 }],
+          matched_ads: true,
+          account,
+          format,
+          media,
+          product_code: product,
+          creative,
+          is_new_customer: true,
+        });
+      }
+    }
   }
-  return out;
+  return { ads, orders };
 }
 
-function parseBCSale(rows: Record<string, string>[], adsRows: AdsRow[]): SaleOrder[] {
-  const byAdId = new Map<string, AdsRow>();
-  const byCamp = new Map<string, AdsRow>();
-  const defaultCompany = adsRows[0]?.company || 'Santony';
-  for (const a of adsRows) {
-    if (a.ad_id && !byAdId.has(a.ad_id)) byAdId.set(a.ad_id, a);
-    if (a.campaign && !byCamp.has(a.campaign.toLowerCase())) byCamp.set(a.campaign.toLowerCase(), a);
-  }
-
+function parseOrganicExport(rows: Record<string, string>[]): SaleOrder[] {
   const orders: SaleOrder[] = [];
-  let current: SaleOrder | null = null;
-
   for (const r of rows) {
-    const orderId = String(r['mã đơn hàng'] || r['order_id'] || '').trim();
-    const prodRaw = String(r['sản phẩm'] || r['product'] || '').trim();
-    const qty = Math.max(1, toNum(r['số lượng'] || r['qty'] || 1));
+    const orderId = String(r['order id'] || r['mã đơn hàng'] || '').trim();
+    const date = toIsoDate(r['order date'] || r['ngày tạo đơn'] || r['date']);
+    if (!orderId || !date) continue;
 
-    if (orderId) {
-      const dateRaw = String(r['ngày tạo đơn'] || r['date'] || '').trim();
-      const date = toIsoDate(dateRaw);
-      if (!date) continue;
+    const company = String(r['company'] || r['công ty'] || 'Santony Group').trim() || 'Santony Group';
+    const source = String(r['channel'] || r['nguồn đơn'] || 'Facebook').trim() || 'Facebook';
+    const platform = detectPlatformFromText(source);
+    const page = normalizePageName(r['page / store'] || r['page'] || source) || 'Organic';
+    const customerName = String(r['customer name'] || r['khách hàng'] || 'Khách lẻ').trim();
+    const phone = String(r['phone'] || r['số điện thoại'] || '').trim();
+    const province = String(r['province'] || r['tỉnh/thành phố'] || 'Khác').trim() || 'Khác';
+    const prodRaw = String(r['product name'] || r['sản phẩm'] || '').trim();
+    const prodCode = String(r['product code'] || extractProductCodeFromText(prodRaw)).trim() || 'Khác';
+    const qty = Math.max(1, toNum(r['quantity'] || r['số lượng'] || 1));
+    const grossSales = toNum(r['gross sales'] || r['doanh số']);
+    const discount = toNum(r['discount'] || r['giảm giá']);
+    const shipping = toNum(r['shipping fee'] || r['phí vc']);
+    const revenue = toNum(r['revenue'] || r['doanh thu']);
+    const statusLow = String(r['status'] || '').toLowerCase().trim();
+    const isCancelled = statusLow === 'cancelled' || statusLow === 'hủy' || (revenue === 0 && grossSales === 0);
+    const isReturned = statusLow === 'returned' || statusLow === 'hoàn';
 
-      const hrMatch = dateRaw.match(/\b(\d{1,2}):\d{2}/);
-      const hour = hrMatch ? Number(hrMatch[1]) : -1;
-
-      const creator = String(r['người tạo'] || r['creator'] || 'Hệ thống').trim();
-      const customerName = String(r['khách hàng'] || r['customer'] || 'Khách lẻ').trim();
-      const phone = String(r['số điện thoại'] || r['phone'] || '').trim();
-      const province = String(r['tỉnh/thành phố'] || r['province'] || 'Khác').trim() || 'Khác';
-      const cod = toNum(r['cod']);
-      const discount = toNum(r['giảm giá'] || r['discount']);
-      const shipping = toNum(r['phí vc'] || r['shipping']);
-      const grossSales = toNum(r['doanh số'] || r['gross_sales']);
-      const revenue = toNum(r['doanh thu'] || r['revenue']) || cod;
-      const returnedQty = toNum(r['số hoàn']);
-      const returnedRev = toNum(r['doanh thu hoàn']);
-
-      const srcRaw = String(r['nguồn đơn'] || '').trim();
-      const srcNameRaw = String(r['nguồn đơn hàng (tên)'] || srcRaw || 'Facebook').trim();
-      const pageId = cleanAdId(r['page id']);
-
-      let source = 'Facebook';
-      let pageFromSrc = '';
-      if (srcNameRaw.includes('/')) {
-        const [sPart, pPart] = srcNameRaw.split('/').map((x) => x.trim());
-        source = sPart || 'Facebook';
-        pageFromSrc = normalizePageName(pPart);
-      } else if (srcNameRaw) {
-        source = srcNameRaw;
-      }
-
-      const adId = cleanAdId(r['ad id'] || r['ad_id']);
-      const utmId = cleanAdId(r['utm id'] || r['utm_id']);
-      const rawCampName = String(r['campaign name'] || '').trim();
-      const campName = isSheetError(rawCampName) ? '' : rawCampName;
-      const campId = cleanAdId(r['campaign id']);
-
-      const matched = (adId && byAdId.get(adId)) || (utmId && byAdId.get(utmId)) || (campName && byCamp.get(campName.toLowerCase())) || null;
-
-      const platform = matched ? matched.platform : detectPlatformFromText(`${source} ${campName}`);
-      const prodCode = matched?.product || extractProductCodeFromText(prodRaw);
-      const company = matched?.company || pageFromSrc || defaultCompany;
-      const page = matched?.page || pageFromSrc || 'Khác';
-
-      const isReturned = returnedQty > 0 || returnedRev > 0;
-      const isCancelled = revenue === 0 && grossSales === 0 && !isReturned;
-
-      current = {
-        order_id: orderId,
-        company,
-        platform,
-        date,
-        hour,
-        creator,
-        customer_name: customerName,
-        phone,
-        province,
-        region: inferRegion(province),
-        source,
-        source_name: srcNameRaw,
-        page,
-        page_id: pageId,
-        campaign: matched?.campaign || campName || 'Không gắn QC',
-        campaign_id: campId,
-        ad_id: adId || utmId,
-        utm_id: utmId,
-        cod,
-        discount,
-        shipping,
-        gross_sales: grossSales || revenue + discount,
-        revenue,
-        returned_qty: returnedQty,
-        returned_rev: returnedRev,
-        is_returned: isReturned,
-        is_cancelled: isCancelled,
-        items: prodRaw ? [{ name: cleanProductName(prodRaw), code: extractProductCodeFromText(prodRaw), qty }] : [],
-        matched_ads: !!matched,
-        account: matched?.account || 'Không gắn QC',
-        format: matched?.format || 'Không gắn QC',
-        media: matched?.media || 'Không gắn QC',
-        product_code: prodCode,
-        creative: matched?.creative || 'Không gắn QC',
-        is_new_customer: true,
-      };
-      orders.push(current);
-    } else if (current && prodRaw) {
-      current.items.push({
-        name: cleanProductName(prodRaw),
-        code: extractProductCodeFromText(prodRaw),
-        qty,
-      });
-    }
+    orders.push({
+      order_id: orderId,
+      company,
+      platform,
+      date,
+      hour: -1,
+      creator: 'Organic',
+      customer_name: customerName,
+      phone,
+      province,
+      region: inferRegion(province),
+      source,
+      source_name: `${source} / ${page}`,
+      page,
+      page_id: '',
+      campaign: 'Organic',
+      campaign_id: '',
+      ad_id: '',
+      utm_id: '',
+      cod: revenue,
+      discount,
+      shipping,
+      gross_sales: grossSales || revenue + discount,
+      revenue,
+      returned_qty: isReturned ? qty : 0,
+      returned_rev: isReturned ? revenue : 0,
+      is_returned: isReturned,
+      is_cancelled: isCancelled,
+      items: prodRaw ? [{ name: cleanProductName(prodRaw), code: prodCode, qty }] : [],
+      matched_ads: false,
+      account: 'Organic',
+      format: 'Organic',
+      media: 'Organic',
+      product_code: prodCode,
+      creative: 'Organic',
+      is_new_customer: true,
+    });
   }
 
   const sortedAsc = [...orders].sort((a, b) => a.date.localeCompare(b.date));
@@ -363,57 +377,83 @@ function parseBCSale(rows: Record<string, string>[], adsRows: AdsRow[]): SaleOrd
   for (const o of sortedAsc) {
     const ph = o.phone.replace(/\D/g, '');
     if (ph.length >= 8) {
-      if (seenPhones.has(ph)) {
-        o.is_new_customer = false;
-      } else {
+      if (seenPhones.has(ph)) o.is_new_customer = false;
+      else {
         o.is_new_customer = true;
         seenPhones.add(ph);
       }
     }
   }
-
   return orders;
 }
 
-async function fetchSheetCsv(sheetId: string, tabName: string): Promise<string> {
-  const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Không truy cập được sheet "${tabName}" (HTTP ${res.status}). Hãy kiểm tra tên sheet và quyền chia sẻ.`);
-  const text = await res.text();
-  if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
-    throw new Error('Google Sheet đang ở chế độ riêng tư. Hãy bật "Bất kỳ ai có đường liên kết đều có thể xem".');
+async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<string> {
+  try {
+    const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return '';
+    const text = await res.text();
+    if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) return '';
+    return text;
+  } catch {
+    return '';
   }
-  return text;
 }
 
-export async function loadDataset(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false): Promise<DatasetBundle> {
-  const cleanId = String(sheetId || '1LtTZD65CJfu_heFvZtVn7JtL7DRa1Vd6Giche0hhI3M').trim();
-  const tab1 = String(adsTab || 'BC_Chung').trim() || 'BC_Chung';
-  const tab2 = String(saleTab || 'BC_Sale').trim() || 'BC_Sale';
+function readLocalTemplate(filename: string): string {
+  const p = path.join(process.cwd(), 'public', 'templates', filename);
+  return existsSync(p) ? readFileSync(p, 'utf8') : '';
+}
 
-  const key = `${cleanId}::${tab1}::${tab2}`;
+export async function loadDataset(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false, tabs?: ExportTabConfig): Promise<DatasetBundle> {
+  const cleanId = String(sheetId || '').trim();
+  const fbTab = String(tabs?.fbTab || adsTab || 'Facebook_Ads').trim() || 'Facebook_Ads';
+  const ttTab = String(tabs?.ttTab || 'TikTok_Ads').trim() || 'TikTok_Ads';
+  const ytTab = String(tabs?.ytTab || 'YouTube_Ads').trim() || 'YouTube_Ads';
+  const orgTab = String(tabs?.orgTab || saleTab || 'Organic_Orders').trim() || 'Organic_Orders';
+
+  const key = cleanId ? `${cleanId}::${fbTab}::${ttTab}::${ytTab}::${orgTab}` : `local::${UPLOADED_CSV.size}`;
   const cached = SHEET_CACHE.get(key);
   if (!refresh && cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     return cached.bundle;
   }
 
   try {
-    const [csv1, csv2] = await Promise.all([
-      fetchSheetCsv(cleanId, tab1),
-      fetchSheetCsv(cleanId, tab2),
-    ]);
-    const ads = parseBCChung(parseCsv(csv1));
-    const orders = parseBCSale(parseCsv(csv2), ads);
-
-    if (!ads.length && !orders.length) {
-      throw new Error(`Không có dữ liệu trong 2 sheet "${tab1}" và "${tab2}".`);
+    let fbCsv = '', ttCsv = '', ytCsv = '', orgCsv = '';
+    if (cleanId) {
+      [fbCsv, ttCsv, ytCsv, orgCsv] = await Promise.all([
+        fetchSheetCsvOptional(cleanId, fbTab),
+        fetchSheetCsvOptional(cleanId, ttTab),
+        fetchSheetCsvOptional(cleanId, ytTab),
+        fetchSheetCsvOptional(cleanId, orgTab),
+      ]);
+      if (!fbCsv && !ttCsv && !ytCsv && !orgCsv) {
+        throw new Error(`Không đọc được tab export nào (${fbTab}, ${ttTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy kiểm tra quyền chia sẻ công khai và tên tab.`);
+      }
+    } else {
+      fbCsv = UPLOADED_CSV.get('fb') ?? readLocalTemplate('Facebook_Ads_Export.csv');
+      ttCsv = UPLOADED_CSV.get('tt') ?? readLocalTemplate('TikTok_Ads_Export.csv');
+      ytCsv = UPLOADED_CSV.get('yt') ?? readLocalTemplate('YouTube_Ads_Export.csv');
+      orgCsv = UPLOADED_CSV.get('org') ?? readLocalTemplate('Organic_Orders_Export.csv');
     }
 
-    const bundle: DatasetBundle = { ads, orders, source: 'sheet' };
+    const fb = fbCsv ? parsePlatformExport(parseCsv(fbCsv), 'facebook') : { ads: [], orders: [] };
+    const tt = ttCsv ? parsePlatformExport(parseCsv(ttCsv), 'tiktok') : { ads: [], orders: [] };
+    const yt = ytCsv ? parsePlatformExport(parseCsv(ytCsv), 'youtube') : { ads: [], orders: [] };
+    const orgOrders = orgCsv ? parseOrganicExport(parseCsv(orgCsv)) : [];
+
+    const ads = [...fb.ads, ...tt.ads, ...yt.ads];
+    const orders = [...fb.orders, ...tt.orders, ...yt.orders, ...orgOrders];
+
+    if (!ads.length && !orders.length) {
+      throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
+    }
+
+    const bundle: DatasetBundle = { ads, orders, source: cleanId ? 'sheet' : 'export' };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
-    return { ads: [], orders: [], source: 'sheet', error: String(err?.message || err) };
+    return { ads: [], orders: [], source: cleanId ? 'sheet' : 'export', error: String(err?.message || err) };
   }
 }
 

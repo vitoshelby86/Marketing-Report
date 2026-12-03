@@ -265,7 +265,7 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
       <div className="page-head">
         <div>
           <h1>{title}</h1>
-          <p className="page-sub">Phân tích, đối chiếu và đánh giá hiệu quả từ 2 sheet BC_Chung & BC_Sale</p>
+          <p className="page-sub">Phân tích, đối chiếu và đánh giá hiệu quả từ dữ liệu Export (Facebook · TikTok · YouTube · Organic)</p>
         </div>
         {f && (
           <div className="seg">
@@ -301,7 +301,7 @@ export function PageShell({ crumbs, title, children, f, compare }: { crumbs: str
 export function State({ loading, error, empty }: { loading: boolean; error: string; empty?: boolean }) {
   if (error) return <div className="state err">Lỗi: {error}</div>;
   if (loading) return <div className="state">Đang tải dữ liệu…</div>;
-  if (empty) return <div className="state">Không có dữ liệu từ 2 sheet BC_Chung & BC_Sale cho bộ lọc hiện tại.</div>;
+  if (empty) return <div className="state">Không có dữ liệu export cho bộ lọc hiện tại.</div>;
   return null;
 }
 
