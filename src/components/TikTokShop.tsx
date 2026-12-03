@@ -86,11 +86,12 @@ export function TikTokGmvPage() {
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
+          {data.fxNote && <p className="page-sub" style={{ margin: '0 0 10px' }}>Tiền USD đã quy đổi sang VND. {data.fxNote}.</p>}
           <Kpis items={data.kpis} />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
           <div className="grid2">
-            <Card title="Chi phí và doanh thu gộp theo ngày" sub={`Đơn vị ${data.currency}`}>
+            <Card title="Chi phí và doanh thu gộp theo ngày" sub="Đơn vị VND">
               <Bars data={data.daily} x="date" fmt={money} bars={[{ key: 'cost', name: 'Chi phí', color: '#d97706' }, { key: 'revenue', name: 'Doanh thu gộp', color: '#15803d' }]} />
             </Card>
             <Card title="ROI theo ngày" sub="Doanh thu gộp / chi phí">

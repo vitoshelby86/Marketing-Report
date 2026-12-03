@@ -1,5 +1,6 @@
 import { extractHour, toIsoDate, toNum } from './csv';
-import { DEFAULT_USD_TO_VND, loadDataset } from './engine';
+import { loadDataset } from './engine';
+import { FALLBACK_USD_TO_VND } from './fx';
 
 /**
  * Báo cáo TikTok Shop đọc thẳng các tab thô của Sheet TikTok (GMV, Live, Orders, Finance).
@@ -81,16 +82,19 @@ export async function buildTikTokGmv(q: TikTokQuery) {
   const col = makeCol(all[0]);
   const c = (name: string) => col(name) || '';
   const rows = all.filter((r) => inRange(toIsoDate(r[c('theo ngày')]), q.from, q.to));
-  const currency = (rows[0]?.[c('đơn vị tiền tệ')] || 'USD').trim().toUpperCase();
-  const fx = currency === 'USD' ? DEFAULT_USD_TO_VND : 1;
-  const fmt: Fmt = currency === 'USD' ? 'usd' : 'vnd';
-  const sum = (name: string) => rows.reduce((a, r) => a + toNum(r[c(name)]), 0);
-  const sumNumeric = (name: string) => rows.reduce((a, r) => a + (/^-?[\d.,]+$/.test(String(r[c(name)] || '').trim()) ? toNum(r[c(name)]) : 0), 0);
+  const sourceCurrency = (rows[0]?.[c('đơn vị tiền tệ')] || all[0]?.[c('đơn vị tiền tệ')] || 'USD').trim().toUpperCase();
+  // Tiền USD quy đổi sang VND theo tỉ giá bán Vietcombank; giá trị gốc USD hiện kèm bên dưới
+  const fx = sourceCurrency === 'USD' ? ds.fx?.rate || FALLBACK_USD_TO_VND : 1;
+  const currency = 'VND';
+  const fmt: Fmt = 'vnd';
+  const sumRaw = (name: string) => rows.reduce((acc, r) => acc + toNum(r[c(name)]), 0);
+  const sum = (name: string) => sumRaw(name) * fx;
+  const sumNumeric = (name: string) => rows.reduce((acc, r) => acc + (/^-?[\d.,]+$/.test(String(r[c(name)] || '').trim()) ? toNum(r[c(name)]) : 0), 0) * fx;
 
   const cost = sum('chi phí');
   const revenue = sum('doanh thu gộp');
-  const orders = sum('số lượng đơn hàng sku');
-  const vndSub = (v: number) => (fx !== 1 ? `≈ ${Math.round(v * fx).toLocaleString('vi-VN')}₫ (tỉ giá ${fx.toLocaleString('vi-VN')})` : undefined);
+  const orders = sumRaw('số lượng đơn hàng sku');
+  const vndSub = (v: number) => (fx !== 1 ? `$${(v / fx).toLocaleString('en-US', { maximumFractionDigits: 2 })} × ${fx.toLocaleString('vi-VN')}` : undefined);
 
   const campaigns = new Map<string, Row[]>();
   for (const r of rows) {
@@ -131,8 +135,8 @@ export async function buildTikTokGmv(q: TikTokQuery) {
   for (const r of rows) {
     const date = toIsoDate(r[c('theo ngày')]);
     const e = dailyMap.get(date) || { date, cost: 0, revenue: 0, orders: 0 };
-    e.cost += toNum(r[c('chi phí')]);
-    e.revenue += toNum(r[c('doanh thu gộp')]);
+    e.cost += toNum(r[c('chi phí')]) * fx;
+    e.revenue += toNum(r[c('doanh thu gộp')]) * fx;
     e.orders += toNum(r[c('số lượng đơn hàng sku')]);
     dailyMap.set(date, e);
   }
@@ -142,8 +146,8 @@ export async function buildTikTokGmv(q: TikTokQuery) {
     const sorted = [...rs].sort((a, b) => toIsoDate(a[c('theo ngày')]).localeCompare(toIsoDate(b[c('theo ngày')])));
     const last = sorted[sorted.length - 1];
     const s = (name: string) => rs.reduce((a, r) => a + toNum(r[c(name)]), 0);
-    const cst = s('chi phí');
-    const rev = s('doanh thu gộp');
+    const cst = s('chi phí') * fx;
+    const rev = s('doanh thu gộp') * fx;
     const ord = s('số lượng đơn hàng sku');
     return {
       id,
@@ -152,14 +156,14 @@ export async function buildTikTokGmv(q: TikTokQuery) {
       first: toIsoDate(sorted[0][c('theo ngày')]),
       last: toIsoDate(last[c('theo ngày')]),
       cost: cst,
-      net_cost: s('chi phí ròng'),
-      linked_cost: s('chi phí (liên kết)'),
+      net_cost: s('chi phí ròng') * fx,
+      linked_cost: s('chi phí (liên kết)') * fx,
       orders: ord,
       revenue: rev,
       roi: div(rev, cst),
       cpo: div(cst, ord),
-      daily_budget: toNum(last[c('ngân sách hằng ngày')]),
-      current_budget: toNum(last[c('ngân sách hiện tại')]),
+      daily_budget: toNum(last[c('ngân sách hằng ngày')]) * fx,
+      current_budget: toNum(last[c('ngân sách hiện tại')]) * fx,
       roi_protection: String(last[c('bảo vệ roi')] || ''),
       boost: String(last[c('nâng cấp đang hoạt động')] || ''),
     };
@@ -168,7 +172,9 @@ export async function buildTikTokGmv(q: TikTokQuery) {
   return {
     rows: rows.length,
     currency,
+    sourceCurrency,
     fx,
+    fxNote: sourceCurrency === 'USD' ? ds.fx?.note || '' : '',
     kpis: k.shown,
     groups: [{ title: 'Chi tiết chi phí & chiến dịch', items: d.shown }] as Group[],
     hiddenZero: [...k.hidden, ...d.hidden],

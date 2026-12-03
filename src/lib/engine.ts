@@ -1,5 +1,6 @@
 import { extractHour, parseCsv, parseCsvRows, toIsoDate, toNum } from './csv';
 import { PlatformId, normalizePlatform } from './platformConfig';
+import { FALLBACK_USD_TO_VND, FxInfo, getUsdVnd } from './fx';
 
 export interface AdsRow {
   company: string;
@@ -163,6 +164,7 @@ export interface DatasetBundle {
   raw: Record<string, Record<string, string>[]>;
   /** Lỗi đọc từng Sheet nền tảng (rỗng nếu đọc được). */
   sourceErrors: Record<string, string>;
+  fx?: FxInfo;
   source: 'sheet' | 'export';
   error?: string;
   tiktokError?: string;
@@ -252,7 +254,8 @@ function cleanAdId(raw: any): string {
   return s.replace(/\.0$/, '');
 }
 
-export const DEFAULT_USD_TO_VND = 25400;
+/** Tỉ giá USD → VND đang dùng, cập nhật từ Vietcombank mỗi lần tải dữ liệu (xem lib/fx.ts). */
+let CURRENT_USD_TO_VND = FALLBACK_USD_TO_VND;
 
 function extractCompanyFromCampaign(camp: string): string {
   const low = camp.toLowerCase();
@@ -287,7 +290,7 @@ function parsePlatformExport(rows: Record<string, string>[], platform: PlatformI
     if (!date || !camp || isSheetError(camp)) continue;
 
     const currency = String(r['đơn vị tiền tệ'] || r['currency'] || 'VND').trim().toUpperCase();
-    const fx = currency === 'USD' ? DEFAULT_USD_TO_VND : 1;
+    const fx = currency === 'USD' ? CURRENT_USD_TO_VND : 1;
 
     const parsed = parseCampaignParts(camp);
     const company = String(r['company'] || r['công ty'] || (isTikTokGmv ? extractCompanyFromCampaign(camp) : 'Santony Group')).trim() || 'Santony Group';
@@ -796,6 +799,8 @@ export async function loadDataset(_sheetId?: string | null, _adsTab?: string | n
   }
 
   try {
+    const fxInfo = await getUsdVnd();
+    CURRENT_USD_TO_VND = fxInfo.rate;
     const srcKeys = Object.keys(PLATFORM_SOURCES);
     const sheetIds = Array.from(new Set([...srcKeys.map((k) => PLATFORM_SOURCES[k].sheetId), TIKTOK_SHEET_ID]));
     const tabLists = new Map(await Promise.all(sheetIds.map(async (id) => [id, await listSheetTabs(id)] as const)));
@@ -863,6 +868,7 @@ export async function loadDataset(_sheetId?: string | null, _adsTab?: string | n
       },
       raw,
       sourceErrors,
+      fx: fxInfo,
       source: 'sheet',
       tiktokError: tiktokError || undefined,
     };
