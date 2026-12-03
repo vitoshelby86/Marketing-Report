@@ -129,23 +129,20 @@ export interface DatasetBundle {
   tiktokFinance: TikTokFinanceRow[];
   source: 'sheet' | 'export';
   error?: string;
+  tiktokError?: string;
 }
 
 export interface ExportTabConfig {
   fbTab?: string | null;
-  ttTab?: string | null;
   ytTab?: string | null;
   orgTab?: string | null;
-  ttLiveTab?: string | null;
-  ttOrdersTab?: string | null;
-  ttFinanceTab?: string | null;
 }
 
 const SHEET_CACHE = new Map<string, { ts: number; bundle: DatasetBundle }>();
 const UPLOADED_CSV = new Map<string, string>();
 const CACHE_TTL_MS = 60_000;
 
-export type UploadExportKey = 'fb' | 'tt' | 'yt' | 'org' | 'tt_live' | 'tt_orders' | 'tt_finance';
+export type UploadExportKey = 'fb' | 'yt' | 'org';
 
 export function setUploadedExportCsv(key: UploadExportKey, csvText: string) {
   if (!csvText.trim()) UPLOADED_CSV.delete(key);
@@ -677,19 +674,19 @@ function readLocalTemplate(filename: string): string {
 
 const DEFAULT_DEMO_SHEET_ID = '1e1XXqxK4Oq4moQXGJTjGaGgUjytASfuRxVjQqpPurcE';
 
+/** TikTok có nguồn riêng, tách khỏi Sheet tổng: chỉ đọc từ file TikTok gốc này (4 tab GMV, Live, Orders, Finance). */
+export const TIKTOK_SHEET_ID = process.env.TIKTOK_SHEET_ID || '166VSY2Botf7WeTx-unui0Z6W43-eg7u9GceZJkLXh9Q';
+export const TIKTOK_TABS = { gmv: 'GMV', live: 'Live', orders: 'Orders', finance: 'Finance' } as const;
+
 export async function loadDataset(sheetId?: string | null, adsTab?: string | null, saleTab?: string | null, refresh = false, tabs?: ExportTabConfig): Promise<DatasetBundle> {
   const cleanId = String(sheetId ?? DEFAULT_DEMO_SHEET_ID).trim();
   const fbTab = String(tabs?.fbTab || adsTab || 'Facebook_Ads').trim() || 'Facebook_Ads';
-  const ttTab = String(tabs?.ttTab || 'TikTok_Ads').trim() || 'TikTok_Ads';
   const ytTab = String(tabs?.ytTab || 'YouTube_Ads').trim() || 'YouTube_Ads';
   const orgTab = String(tabs?.orgTab || saleTab || 'Organic_Orders').trim() || 'Organic_Orders';
-  const ttLiveTab = String(tabs?.ttLiveTab || 'TikTok_Live').trim() || 'TikTok_Live';
-  const ttOrdersTab = String(tabs?.ttOrdersTab || 'TikTok_Orders').trim() || 'TikTok_Orders';
-  const ttFinanceTab = String(tabs?.ttFinanceTab || 'TikTok_Finance').trim() || 'TikTok_Finance';
 
   const key =
     cleanId && UPLOADED_CSV.size === 0
-      ? `${cleanId}::${fbTab}::${ttTab}::${ytTab}::${orgTab}::${ttLiveTab}::${ttOrdersTab}::${ttFinanceTab}`
+      ? `${cleanId}::${fbTab}::${ytTab}::${orgTab}`
       : `local::${UPLOADED_CSV.size}`;
   const cached = SHEET_CACHE.get(key);
   if (!refresh && cached && Date.now() - cached.ts < CACHE_TTL_MS) {
@@ -697,34 +694,36 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
   }
 
   try {
-    let fbCsv = '', ttCsv = '', ytCsv = '', orgCsv = '';
-    let ttLiveCsv = '', ttOrdersCsv = '', ttFinanceCsv = '';
+    let fbCsv = '', ytCsv = '', orgCsv = '';
     let usedSheet = false;
+    // TikTok: nguồn riêng, luôn đọc từ Sheet TikTok gốc, không lẫn với Sheet tổng / file upload.
+    const ttPromise = Promise.all([
+      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.gmv),
+      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.live),
+      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.orders),
+      fetchSheetCsvOptional(TIKTOK_SHEET_ID, TIKTOK_TABS.finance),
+    ]);
     if (cleanId && UPLOADED_CSV.size === 0) {
-      [fbCsv, ttCsv, ytCsv, orgCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv] = await Promise.all([
+      [fbCsv, ytCsv, orgCsv] = await Promise.all([
         fetchSheetCsvOptional(cleanId, fbTab),
-        fetchSheetCsvOptional(cleanId, ttTab),
         fetchSheetCsvOptional(cleanId, ytTab),
         fetchSheetCsvOptional(cleanId, orgTab),
-        fetchSheetCsvOptional(cleanId, ttLiveTab),
-        fetchSheetCsvOptional(cleanId, ttOrdersTab),
-        fetchSheetCsvOptional(cleanId, ttFinanceTab),
       ]);
-      if (fbCsv || ttCsv || ytCsv || orgCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv) {
+      if (fbCsv || ytCsv || orgCsv) {
         usedSheet = true;
       } else if (cleanId !== DEFAULT_DEMO_SHEET_ID) {
-        throw new Error(`Không đọc được tab export nào (${fbTab}, ${ttTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy bật chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`);
+        throw new Error(`Không đọc được tab export nào (${fbTab}, ${ytTab}, ${orgTab}) từ Google Sheet. Hãy bật chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".`);
       }
     }
     if (!usedSheet) {
       fbCsv = UPLOADED_CSV.get('fb') ?? readLocalTemplate('Facebook_Ads_Export.csv');
-      ttCsv = UPLOADED_CSV.get('tt') ?? readLocalTemplate('TikTok_Ads_Export.csv');
       ytCsv = UPLOADED_CSV.get('yt') ?? readLocalTemplate('YouTube_Ads_Export.csv');
       orgCsv = UPLOADED_CSV.get('org') ?? readLocalTemplate('Organic_Orders_Export.csv');
-      ttLiveCsv = UPLOADED_CSV.get('tt_live') ?? '';
-      ttOrdersCsv = UPLOADED_CSV.get('tt_orders') ?? '';
-      ttFinanceCsv = UPLOADED_CSV.get('tt_finance') ?? '';
     }
+    const [ttCsv, ttLiveCsv, ttOrdersCsv, ttFinanceCsv] = await ttPromise;
+    const tiktokError = ttCsv || ttLiveCsv || ttOrdersCsv || ttFinanceCsv
+      ? ''
+      : 'Không đọc được Google Sheet TikTok (tab GMV, Live, Orders, Finance). Kiểm tra chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem".';
 
     const fb = fbCsv ? parsePlatformExport(parseCsv(fbCsv), 'facebook') : { ads: [], orders: [] };
     const tt = ttCsv ? parsePlatformExport(parseCsv(ttCsv), 'tiktok') : { ads: [], orders: [] };
@@ -743,7 +742,7 @@ export async function loadDataset(sheetId?: string | null, adsTab?: string | nul
       throw new Error('Chưa có dữ liệu hợp lệ trong các file export.');
     }
 
-    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, source: usedSheet ? 'sheet' : 'export' };
+    const bundle: DatasetBundle = { ads, orders, tiktokLive, tiktokFinance, source: usedSheet ? 'sheet' : 'export', tiktokError: tiktokError || undefined };
     SHEET_CACHE.set(key, { ts: Date.now(), bundle });
     return bundle;
   } catch (err: any) {
@@ -773,6 +772,8 @@ export async function getWorkspaceInfo(sheetId?: string | null, adsTab?: string 
     minDate: dates[0] || '',
     maxDate: dates[dates.length - 1] || '',
     error: ds.error || null,
+    tiktokError: ds.tiktokError || null,
+    tiktokSheetId: TIKTOK_SHEET_ID,
   };
 }
 

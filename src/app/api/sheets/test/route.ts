@@ -4,7 +4,7 @@ import { getWorkspaceInfo } from '@/lib/engine';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const { sheetId, fbTab, ttTab, ytTab, orgTab, adsTab, saleTab } = await req.json();
+  const { sheetId, fbTab, ytTab, orgTab, adsTab, saleTab } = await req.json();
   if (!sheetId) return NextResponse.json({ ok: false, message: 'Vui lòng nhập Link hoặc ID Google Sheet' }, { status: 400 });
   const info = await getWorkspaceInfo(sheetId, fbTab || adsTab || 'Facebook_Ads', orgTab || saleTab || 'Organic_Orders', true);
   if (info.error) {
@@ -18,6 +18,6 @@ export async function POST(req: NextRequest) {
     platforms: info.platforms,
     minDate: info.minDate,
     maxDate: info.maxDate,
-    tabs: { fbTab: fbTab || 'Facebook_Ads', ttTab: ttTab || 'TikTok_Ads', ytTab: ytTab || 'YouTube_Ads', orgTab: orgTab || 'Organic_Orders' },
+    tabs: { fbTab: fbTab || 'Facebook_Ads', ytTab: ytTab || 'YouTube_Ads', orgTab: orgTab || 'Organic_Orders' },
   });
 }

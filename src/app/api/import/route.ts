@@ -4,7 +4,7 @@ import { DEFAULT_TABS, SyncMode, isSheetWriterConfigured, mergeExport, readTab, 
 
 export const dynamic = 'force-dynamic';
 
-const VALID_KEYS: UploadExportKey[] = ['fb', 'tt', 'yt', 'org', 'tt_live', 'tt_orders', 'tt_finance'];
+const VALID_KEYS: UploadExportKey[] = ['fb', 'yt', 'org'];
 
 export async function GET() {
   const writer = isSheetWriterConfigured();

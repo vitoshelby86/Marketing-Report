@@ -13,34 +13,6 @@ const EXPORT_SCHEMAS = [
     fields: 'Reporting starts, Reporting ends, Company, Account name, Page name, Campaign name, Ad set name, Ad name, Ad ID, Objective, Placement, Media type, Product code, Creative code, Amount spent (VND), Reach, Impressions, Frequency, CPM, Link clicks, Clicks (all), CTR (all), CPC (all), Messaging conversations started, Post comments, Post reactions, Purchases, Purchase conversion value',
   },
   {
-    key: 'tt' as const,
-    name: 'TikTok Ads / GMV Max Export',
-    tab: 'TikTok_Ads',
-    file: '/templates/TikTok_Ads_Export.csv',
-    fields: 'Hỗ trợ trực tiếp file xuất TikTok GMV Max (ID chiến dịch, Theo ngày, Tên chiến dịch, Chi phí, Số lượng đơn hàng SKU, Doanh thu gộp, Đơn vị tiền tệ — tự động quy đổi USD → VNĐ 25.400đ) hoặc file TikTok Ads chuẩn.',
-  },
-  {
-    key: 'tt_live' as const,
-    name: 'TikTok Shop LIVE Export',
-    tab: 'TikTok_Live',
-    file: '',
-    fields: 'File xuất trực tiếp từ TikTok Shop LIVE Analytics (tự động bỏ qua dòng Phạm vi ngày: ...; đọc Thời gian, GMV đến từ buổi LIVE, Buổi LIVE, Lượt xem phiên LIVE, Đơn hàng SKU đã ghi nhận, Tỷ lệ nhấp, CTOR).',
-  },
-  {
-    key: 'tt_orders' as const,
-    name: 'TikTok Shop Orders Export',
-    tab: 'TikTok_Orders',
-    file: '',
-    fields: 'File xuất Đơn hàng TikTok Shop (Order ID, Order Status, Cancelation/Return Type, Seller SKU, Product Name, Quantity, Order Amount, Created Time, Province, Order Channel — tự động bỏ qua dòng mô tả cột ở hàng 2).',
-  },
-  {
-    key: 'tt_finance' as const,
-    name: 'TikTok Shop Finance Export',
-    tab: 'TikTok_Finance',
-    file: '',
-    fields: 'File xuất Giao dịch / Quyết toán TikTok Shop (ID đơn hàng/điều chỉnh, Loại giao dịch, Thời gian tạo đơn hàng, Tổng số tiền quyết toán, Tổng doanh thu, Tổng phí, Phí hoa hồng, Phí giao dịch, Voucher Xtra, Hoa hồng liên kết).',
-  },
-  {
     key: 'yt' as const,
     name: 'YouTube Ads Export',
     tab: 'YouTube_Ads',
@@ -57,11 +29,10 @@ const EXPORT_SCHEMAS = [
 ];
 
 export default function PoscakePanel() {
-  const { sheetId, fbTab, ttTab, ytTab, orgTab, dataSource, connectSheet, resetDefaultExports, triggerRefresh } = useReportContext();
+  const { sheetId, fbTab, ytTab, orgTab, dataSource, connectSheet, resetDefaultExports, triggerRefresh } = useReportContext();
 
   const [sheetInput, setSheetInput] = useState('');
   const [fbTabInput, setFbTabInput] = useState('Facebook_Ads');
-  const [ttTabInput, setTtTabInput] = useState('TikTok_Ads');
   const [ytTabInput, setYtTabInput] = useState('YouTube_Ads');
   const [orgTabInput, setOrgTabInput] = useState('Organic_Orders');
   const [sheetBusy, setSheetBusy] = useState(false);
@@ -72,14 +43,21 @@ export default function PoscakePanel() {
   const [writer, setWriter] = useState<{ on: boolean; name?: string; id?: string; error?: string } | null>(null);
   const [syncMode, setSyncMode] = useState<'merge' | 'replace'>('merge');
   const [busyKey, setBusyKey] = useState<string>('');
+  const [tiktok, setTiktok] = useState<{ id: string; error: string; loading: boolean }>({ id: '', error: '', loading: true });
 
   useEffect(() => {
     if (sheetId) setSheetInput(`https://docs.google.com/spreadsheets/d/${sheetId}/edit`);
     if (fbTab) setFbTabInput(fbTab);
-    if (ttTab) setTtTabInput(ttTab);
     if (ytTab) setYtTabInput(ytTab);
     if (orgTab) setOrgTabInput(orgTab);
-  }, [sheetId, fbTab, ttTab, ytTab, orgTab]);
+  }, [sheetId, fbTab, ytTab, orgTab]);
+
+  useEffect(() => {
+    fetch('/api/companies?refresh=1')
+      .then((r) => r.json())
+      .then((j) => setTiktok({ id: j.tiktokSheetId || '', error: j.tiktokError || '', loading: false }))
+      .catch(() => setTiktok({ id: '', error: 'Không kiểm tra được nguồn TikTok.', loading: false }));
+  }, []);
 
   useEffect(() => {
     fetch('/api/import')
@@ -91,7 +69,7 @@ export default function PoscakePanel() {
       .catch(() => setWriter({ on: false }));
   }, []);
 
-  const handleUploadCsv = async (key: 'fb' | 'tt' | 'yt' | 'org' | 'tt_live' | 'tt_orders' | 'tt_finance', file?: File) => {
+  const handleUploadCsv = async (key: 'fb' | 'yt' | 'org', file?: File) => {
     if (!file) return;
     if (writer?.on && syncMode === 'replace') {
       const tab = EXPORT_SCHEMAS.find((s) => s.key === key)?.tab;
@@ -160,7 +138,6 @@ export default function PoscakePanel() {
         body: JSON.stringify({
           sheetId: extracted,
           fbTab: fbTabInput || 'Facebook_Ads',
-          ttTab: ttTabInput || 'TikTok_Ads',
           ytTab: ytTabInput || 'YouTube_Ads',
           orgTab: orgTabInput || 'Organic_Orders',
         }),
@@ -190,7 +167,6 @@ export default function PoscakePanel() {
     }
     connectSheet(extracted, {
       fbTab: fbTabInput || 'Facebook_Ads',
-      ttTab: ttTabInput || 'TikTok_Ads',
       ytTab: ytTabInput || 'YouTube_Ads',
       orgTab: orgTabInput || 'Organic_Orders',
     });
@@ -204,7 +180,7 @@ export default function PoscakePanel() {
     resetDefaultExports();
     setSheetInput('');
     setSheetInfo(null);
-    setSheetMsg({ ok: true, text: 'Đã chuyển về sử dụng bộ file Export chuẩn (Facebook, TikTok, YouTube, Organic).' });
+    setSheetMsg({ ok: true, text: 'Đã chuyển về sử dụng bộ file Export chuẩn (Facebook, YouTube, Organic). TikTok luôn đọc từ Sheet TikTok riêng.' });
   };
 
   return (
@@ -213,7 +189,7 @@ export default function PoscakePanel() {
         <header>
           <div>
             <h3>
-              1. Bộ File Mẫu Export & Tải lên trực tiếp (Facebook · TikTok · YouTube · Organic){' '}
+              1. Bộ File Mẫu Export & Tải lên trực tiếp (Facebook · YouTube · Organic){' '}
               <span className={'pill ' + (dataSource === 'export' ? 'on' : 'off')}>
                 {dataSource === 'export' ? 'Đang dùng Export Data' : 'Đang dùng Google Sheet mới'}
               </span>
@@ -299,7 +275,43 @@ export default function PoscakePanel() {
         <header>
           <div>
             <h3>
-              2. Kết nối Google Sheet mới trên Google Drive{' '}
+              2. Nguồn TikTok (riêng){' '}
+              <span className={'pill ' + (tiktok.loading ? 'off' : tiktok.error ? 'off' : 'on')}>
+                {tiktok.loading ? 'Đang kiểm tra' : tiktok.error ? 'Chưa đọc được' : 'Đang đọc Sheet TikTok'}
+              </span>
+            </h3>
+            <p>
+              Dữ liệu TikTok chỉ được tải từ Google Sheet TikTok gốc, tách hẳn khỏi Sheet tổng của Facebook, YouTube và Organic. Không dùng file upload hay dữ liệu mẫu cho TikTok.
+            </p>
+          </div>
+        </header>
+        <div className="tablewrap" style={{ marginBottom: 12 }}>
+          <table className="mini">
+            <thead>
+              <tr><th>Dữ liệu</th><th>Tab trong Sheet TikTok</th><th>Nội dung</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><b>Quảng cáo GMV Max</b></td><td><code>GMV</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Chi phí, doanh thu gộp, đơn hàng SKU (tiền USD tự quy đổi sang VNĐ 25.400đ).</td></tr>
+              <tr><td><b>TikTok Shop LIVE</b></td><td><code>Live</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>GMV, lượt xem, đơn hàng, CTR và CTOR theo ngày.</td></tr>
+              <tr><td><b>Đơn hàng TikTok Shop</b></td><td><code>Orders</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Đơn gộp theo Order ID, trạng thái, tỉnh thành, kênh đơn.</td></tr>
+              <tr><td><b>Tài chính / Quyết toán</b></td><td><code>Finance</code></td><td style={{ fontSize: 11.5, color: '#475569' }}>Doanh thu, phí sàn và số tiền quyết toán theo đơn.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        {tiktok.id && (
+          <p style={{ fontSize: 12.5 }}>
+            <a href={`https://docs.google.com/spreadsheets/d/${tiktok.id}/edit`} target="_blank" rel="noreferrer">Mở Sheet TikTok gốc</a>
+            {' '}· cập nhật số liệu TikTok bằng cách sửa trực tiếp Sheet này rồi bấm “Đồng bộ dữ liệu”.
+          </p>
+        )}
+        {tiktok.error && <p className="warn">{tiktok.error}</p>}
+      </section>
+
+      <section className="card">
+        <header>
+          <div>
+            <h3>
+              3. Kết nối Google Sheet mới trên Google Drive{' '}
               <span className={'pill ' + (dataSource === 'sheet' ? 'on' : 'off')}>
                 {dataSource === 'sheet' ? 'Đang dùng Live Sheet' : 'Chưa gắn Sheet'}
               </span>
@@ -324,7 +336,6 @@ export default function PoscakePanel() {
 
         <div className="row wrap">
           <label>Tab Facebook <input type="text" style={{ width: 140 }} value={fbTabInput} onChange={(e) => setFbTabInput(e.target.value)} /></label>
-          <label>Tab TikTok <input type="text" style={{ width: 140 }} value={ttTabInput} onChange={(e) => setTtTabInput(e.target.value)} /></label>
           <label>Tab YouTube <input type="text" style={{ width: 140 }} value={ytTabInput} onChange={(e) => setYtTabInput(e.target.value)} /></label>
           <label>Tab Organic <input type="text" style={{ width: 140 }} value={orgTabInput} onChange={(e) => setOrgTabInput(e.target.value)} /></label>
         </div>

@@ -12,7 +12,6 @@ interface ReportContextValue {
   platformMeta: PlatformMeta;
   sheetId: string;
   fbTab: string;
-  ttTab: string;
   ytTab: string;
   orgTab: string;
   dataSource: 'sheet' | 'export';
@@ -20,7 +19,7 @@ interface ReportContextValue {
   minDate: string;
   maxDate: string;
   rowStats: string;
-  connectSheet: (urlOrId: string, tabs?: { fbTab?: string; ttTab?: string; ytTab?: string; orgTab?: string }) => void;
+  connectSheet: (urlOrId: string, tabs?: { fbTab?: string; ytTab?: string; orgTab?: string }) => void;
   resetDefaultExports: () => void;
   refreshNonce: number;
   triggerRefresh: () => void;
@@ -51,7 +50,6 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const [companies, setCompanies] = useState<string[]>(['Tất cả']);
   const [sheetId, setSheetId] = useState<string>(DEFAULT_SHEET_ID);
   const [fbTab, setFbTab] = useState<string>('Facebook_Ads');
-  const [ttTab, setTtTab] = useState<string>('TikTok_Ads');
   const [ytTab, setYtTab] = useState<string>('YouTube_Ads');
   const [orgTab, setOrgTab] = useState<string>('Organic_Orders');
   const [dataSource, setDataSource] = useState<'sheet' | 'export'>('sheet');
@@ -65,12 +63,10 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedId = localStorage.getItem('report_mkt_v2_sheet_id');
       const savedFb = localStorage.getItem('report_mkt_v2_fb_tab');
-      const savedTt = localStorage.getItem('report_mkt_v2_tt_tab');
       const savedYt = localStorage.getItem('report_mkt_v2_yt_tab');
       const savedOrg = localStorage.getItem('report_mkt_v2_org_tab');
       if (savedId) setSheetId(savedId);
       if (savedFb) setFbTab(savedFb);
-      if (savedTt) setTtTab(savedTt);
       if (savedYt) setYtTab(savedYt);
       if (savedOrg) setOrgTab(savedOrg);
     } catch {}
@@ -122,7 +118,7 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [sheetId, fbTab, ttTab, ytTab, orgTab, refreshNonce]);
+  }, [sheetId, fbTab, ytTab, orgTab, refreshNonce]);
 
   const company = urlCompany || companies[0] || 'Tất cả';
   const setCompany = (c: string) => setParam('company', c === 'Tất cả' ? '' : c);
@@ -130,22 +126,19 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
 
   const connectSheet = (
     urlOrId: string,
-    tabs?: { fbTab?: string; ttTab?: string; ytTab?: string; orgTab?: string }
+    tabs?: { fbTab?: string; ytTab?: string; orgTab?: string }
   ) => {
     const id = extractSheetId(urlOrId);
     const tFb = tabs?.fbTab?.trim() || 'Facebook_Ads';
-    const tTt = tabs?.ttTab?.trim() || 'TikTok_Ads';
     const tYt = tabs?.ytTab?.trim() || 'YouTube_Ads';
     const tOrg = tabs?.orgTab?.trim() || 'Organic_Orders';
     setSheetId(id);
     setFbTab(tFb);
-    setTtTab(tTt);
     setYtTab(tYt);
     setOrgTab(tOrg);
     try {
       localStorage.setItem('report_mkt_v2_sheet_id', id);
       localStorage.setItem('report_mkt_v2_fb_tab', tFb);
-      localStorage.setItem('report_mkt_v2_tt_tab', tTt);
       localStorage.setItem('report_mkt_v2_yt_tab', tYt);
       localStorage.setItem('report_mkt_v2_org_tab', tOrg);
     } catch {}
@@ -155,7 +148,6 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
   const resetDefaultExports = () => {
     setSheetId('');
     setFbTab('Facebook_Ads');
-    setTtTab('TikTok_Ads');
     setYtTab('YouTube_Ads');
     setOrgTab('Organic_Orders');
     try {
@@ -198,7 +190,6 @@ export function ReportProvider({ children }: { children: React.ReactNode }) {
         platformMeta: PLATFORM_META[platform],
         sheetId,
         fbTab,
-        ttTab,
         ytTab,
         orgTab,
         dataSource,

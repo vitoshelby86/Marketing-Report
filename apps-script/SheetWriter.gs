@@ -2,16 +2,14 @@
  * Marketing Report OS — Sheet Writer
  *
  * Web App gắn vào Google Sheet quản lý tổng. Dashboard gọi vào đây để ghi file export thô
- * (Facebook, TikTok, YouTube, Organic) vào đúng tab. Cách cài: xem apps-script/README.md.
+ * (Facebook, YouTube, Organic) vào đúng tab. Cách cài: xem apps-script/README.md.
  *
  * Bảo mật: mọi yêu cầu phải kèm token trùng với Script Property WRITE_TOKEN.
  * An toàn dữ liệu: trước mỗi lần ghi, tab cũ được sao lưu thành "_bak_<tên tab>" (ẩn).
  */
 
-var ALLOWED_TABS = [
-  'Facebook_Ads', 'TikTok_Ads', 'YouTube_Ads', 'Organic_Orders',
-  'TikTok_Live', 'TikTok_Orders', 'TikTok_Finance'
-];
+// TikTok có nguồn riêng (Sheet TikTok gốc), không ghi vào Sheet tổng.
+var ALLOWED_TABS = ['Facebook_Ads', 'YouTube_Ads', 'Organic_Orders'];
 
 function doPost(e) {
   try {

@@ -12,12 +12,8 @@ export type SyncMode = 'merge' | 'replace';
 
 export const DEFAULT_TABS: Record<UploadExportKey, string> = {
   fb: 'Facebook_Ads',
-  tt: 'TikTok_Ads',
   yt: 'YouTube_Ads',
   org: 'Organic_Orders',
-  tt_live: 'TikTok_Live',
-  tt_orders: 'TikTok_Orders',
-  tt_finance: 'TikTok_Finance',
 };
 
 /**
@@ -27,12 +23,8 @@ export const DEFAULT_TABS: Record<UploadExportKey, string> = {
  */
 const KEY_RULES: Record<UploadExportKey, { kind: 'date' | 'id'; cols: string[][] }> = {
   fb: { kind: 'date', cols: [['reporting starts', 'date', 'day', 'ngày', 'theo ngày', 'by day']] },
-  tt: { kind: 'date', cols: [['theo ngày', 'date', 'day', 'ngày', 'by day', 'reporting starts']] },
   yt: { kind: 'date', cols: [['day', 'date', 'ngày', 'reporting starts']] },
-  tt_live: { kind: 'date', cols: [['thời gian', 'time', 'date', 'ngày']] },
   org: { kind: 'id', cols: [['order id', 'mã đơn hàng']] },
-  tt_orders: { kind: 'id', cols: [['order id', 'mã đơn hàng']] },
-  tt_finance: { kind: 'id', cols: [['id đơn hàng/điều chỉnh', 'order/adjustment id'], ['loại giao dịch', 'type']] },
 };
 
 const norm = (h: string) => String(h || '').trim().toLowerCase().replace(/\s+/g, ' ');
