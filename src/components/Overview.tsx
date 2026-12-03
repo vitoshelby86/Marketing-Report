@@ -139,8 +139,8 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
               <YAxis tickFormatter={(v) => fmtUnit(met.unit, v)} tick={{ fontSize: 11 }} width={92} />
               <Tooltip formatter={(v: any) => fmtUnit(met.unit, Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="cur" name="Kỳ này" fill="#4f46e5" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              {data.prevRange && <Bar dataKey="prev" name="Kỳ trước" fill="#c7d2fe" radius={[4, 4, 0, 0]} isAnimationActive={false} />}
+              <Bar dataKey="cur" name="Kỳ này" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              {data.prevRange && <Bar dataKey="prev" name="Kỳ trước" fill="#bbf7d0" radius={[4, 4, 0, 0]} isAnimationActive={false} />}
             </BarChart>
           </ResponsiveContainer>
           <DataTable first={{ key: 'label', label: TABS.find((t) => t[0] === dim)![1] }} rows={tableRows} cols={!hasOrders ? [
@@ -280,8 +280,8 @@ export default function Overview() {
                     <YAxis tickFormatter={money} tick={{ fontSize: 11 }} width={86} />
                     <Tooltip formatter={(v: any) => money(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="revenue" name="Doanh thu" fill="#4f46e5" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                    <Bar dataKey="spend" name="Chi phí Ads" fill="#c7d2fe" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="revenue" name="Doanh thu" fill="#15803d" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                    <Bar dataKey="spend" name="Chi phí Ads" fill="#bbf7d0" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </Card>
@@ -301,15 +301,15 @@ export default function Overview() {
                 <AreaChart data={data.daily} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="execAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.01} />
+                      <stop offset="5%" stopColor="#15803d" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#15803d" stopOpacity={0.01} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="#eef2f7" vertical={false} />
+                  <CartesianGrid stroke="#eef2ef" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} />
                   <YAxis tickFormatter={activeDaily.fmt} tick={{ fontSize: 11 }} width={86} />
                   <Tooltip labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => activeDaily.fmt(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                  <Area type="monotone" dataKey={activeDaily.key} name={activeDaily.label} stroke="#4f46e5" strokeWidth={2.2} fill="url(#execAreaGrad)" dot={false} isAnimationActive={false} />
+                  <Area type="monotone" dataKey={activeDaily.key} name={activeDaily.label} stroke="#15803d" strokeWidth={2.2} fill="url(#execAreaGrad)" dot={false} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </Card>
@@ -348,7 +348,7 @@ export default function Overview() {
                   <tr><td>Hiển thị / Click</td><td style={{ textAlign: 'right' }}>{int(totals.impressions)} / {int(totals.clicks)}</td></tr>
                   <tr><td>Tổng Inbox</td><td style={{ textAlign: 'right' }}>{int(totals.inbox)} ({int(totals.cost_inbox)}/ib)</td></tr>
                   <tr><td>Đơn chốt / Hủy</td><td style={{ textAlign: 'right' }}>{int(totals.orders)} / {int(totals.cancelled)}</td></tr>
-                  <tr><td>Doanh số thực</td><td style={{ textAlign: 'right', fontWeight: 700, color: '#4f46e5' }}>{money(totals.revenue)}</td></tr>
+                  <tr><td>Doanh số thực</td><td style={{ textAlign: 'right', fontWeight: 700, color: '#15803d' }}>{money(totals.revenue)}</td></tr>
                 </tbody>
               </table>
               <div className="callout-ok">

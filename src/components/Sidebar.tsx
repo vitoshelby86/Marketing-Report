@@ -99,8 +99,8 @@ export default function Sidebar() {
           </svg>
         </div>
         <div>
-          <b>{company === 'Tất cả' ? 'MARKETING OS' : company}</b>
-          <span>{platformMeta.subtitle}</span>
+          <b>{company === 'Tất cả' ? 'TRÀ DƯỢC VIỆT NAM' : company}</b>
+          <span>Tinh hoa từ thiên nhiên · {platformMeta.shortName}</span>
         </div>
       </div>
 
