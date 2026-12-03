@@ -91,7 +91,7 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
           </div>
 
           <Card title={`Doanh thu & ngân sách từng ${entity.toLowerCase()}`} sub={dim === 'campaign' ? 'Top 12 theo ngân sách' : undefined}>
-            <Bars data={chartRows} x="label" rotate={chartRows.length > 5} bars={[{ key: 'revenue', name: 'Doanh thu', color: '#c8102e' }, { key: 'spend', name: 'Ngân sách', color: '#f2b8c0' }]} />
+            <Bars data={chartRows} x="label" rotate={chartRows.length > 5} bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }, { key: 'spend', name: 'Ngân sách', color: '#bbf7d0' }]} />
           </Card>
 
           <h2 className="sec">So sánh hiệu quả giữa các {plural}</h2>

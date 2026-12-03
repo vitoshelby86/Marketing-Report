@@ -26,4 +26,4 @@ export function addDays(iso: string, n: number) {
 export const dmy = (iso: string) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '');
 export const dmyFull = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 
-export const PALETTE = ['#c8102e', '#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#64748b'];
+export const PALETTE = ['#0e7a48', '#10b981', '#0284c7', '#d97706', '#7c3aed', '#0d9488', '#64748b', '#84cc16'];

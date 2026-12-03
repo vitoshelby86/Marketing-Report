@@ -102,8 +102,9 @@ export default function Sidebar() {
       <div className="side-foot">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span className="dot good" />
-          <b>Live Sheet · BC_Chung + BC_Sale</b>
+          <b>Dữ liệu hôm nay</b>
         </div>
+        <span>Live Sheet · BC_Chung + BC_Sale</span>
         <span>{rowStats || (dateSpan ? `Dữ liệu: ${dateSpan}` : 'Đang đồng bộ 2 sheet…')}</span>
       </div>
     </aside>

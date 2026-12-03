@@ -93,8 +93,8 @@ function Breakdown({ f, dim, setDim, cmp }: { f: ReturnType<typeof useFilters>; 
               <YAxis tickFormatter={(v) => fmtUnit(met.unit, v)} tick={{ fontSize: 11 }} width={92} />
               <Tooltip formatter={(v: any) => fmtUnit(met.unit, Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="cur" name="Kỳ này" fill="#c8102e" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              {data.prevRange && <Bar dataKey="prev" name="Kỳ trước" fill="#cdd2de" radius={[4, 4, 0, 0]} isAnimationActive={false} />}
+              <Bar dataKey="cur" name="Kỳ này" fill="#0e7a48" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              {data.prevRange && <Bar dataKey="prev" name="Kỳ trước" fill="#bbf7d0" radius={[4, 4, 0, 0]} isAnimationActive={false} />}
             </BarChart>
           </ResponsiveContainer>
           <DataTable first={{ key: 'label', label: TABS.find((t) => t[0] === dim)![1] }} rows={tableRows} cols={!hasOrders ? [
@@ -159,8 +159,8 @@ export default function Overview() {
                   <YAxis tickFormatter={money} tick={{ fontSize: 11 }} width={92} />
                   <Tooltip labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => money(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="new_revenue" name="Khách mới" stackId="a" fill="#c8102e" isAnimationActive={false} />
-                  <Bar dataKey="old_revenue" name="Khách cũ" stackId="a" fill="#2563eb" isAnimationActive={false} />
+                  <Bar dataKey="new_revenue" name="Khách mới" stackId="a" fill="#0e7a48" isAnimationActive={false} />
+                  <Bar dataKey="old_revenue" name="Khách cũ" stackId="a" fill="#6ee7b7" isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </Card>

@@ -176,27 +176,29 @@ function compareText(f: ReturnType<typeof useFilters>) {
 
 export function FilterBar({ f, compare = true }: { f: ReturnType<typeof useFilters>; compare?: boolean }) {
   return (
-    <div className="filters">
-      <span className="flabel">Khoảng thời gian</span>
-      <DateRangePicker f={f} />
-      {compare && (
-        <>
-          <label className="switch">
-            <input type="checkbox" checked={!!f.cmp} onChange={(e) => f.set({ cmp: e.target.checked ? 'prev' : null })} />
-            <i /> So sánh với
-          </label>
-          {f.cmp && (
-            <>
-              <select value={f.cmp} onChange={(e) => f.set({ cmp: e.target.value })}>
-                <option value="prev">Kỳ liền trước</option>
-                <option value="yoy">Cùng kỳ năm trước</option>
-              </select>
-              <span className="muted cmp-txt">{compareText(f)}</span>
-            </>
-          )}
-        </>
-      )}
-      <button className="ghost" onClick={() => f.set({ r: null, f: null, t: null, cmp: null })}>Đặt lại bộ lọc</button>
+    <div className="filters-card">
+      <div className="filters">
+        <span className="flabel">Kỳ báo cáo</span>
+        <DateRangePicker f={f} />
+        {compare && (
+          <>
+            <label className="switch">
+              <input type="checkbox" checked={!!f.cmp} onChange={(e) => f.set({ cmp: e.target.checked ? 'prev' : null })} />
+              <i /> So sánh với
+            </label>
+            {f.cmp && (
+              <>
+                <select value={f.cmp} onChange={(e) => f.set({ cmp: e.target.value })}>
+                  <option value="prev">Kỳ liền trước</option>
+                  <option value="yoy">Cùng kỳ năm trước</option>
+                </select>
+                <span className="muted cmp-txt">{compareText(f)}</span>
+              </>
+            )}
+          </>
+        )}
+        <button className="ghost" onClick={() => f.set({ r: null, f: null, t: null, cmp: null })}>Đặt lại bộ lọc</button>
+      </div>
     </div>
   );
 }
@@ -234,11 +236,45 @@ export function useFetch<T = any>(url: string | null) {
   return { data, loading, error };
 }
 
+const QUICK_RANGES: [string, string][] = [
+  ['7', '7 ngày'],
+  ['30', '30 ngày'],
+  ['month', 'Tháng này'],
+  ['all', 'Tối đa'],
+];
+
 export function PageShell({ crumbs, title, children, f, compare }: { crumbs: string[]; title: string; children: React.ReactNode; f?: ReturnType<typeof useFilters>; compare?: boolean }) {
+  const { company, platformMeta, triggerRefresh } = useReportContext();
   return (
     <div className="page">
-      <div className="crumbs">{crumbs.map((c, i) => <span key={i} className={i === crumbs.length - 1 ? 'cur' : ''}>{c}{i < crumbs.length - 1 ? ' / ' : ''}</span>)}</div>
-      <h1>{title}</h1>
+      <div className="topbar">
+        <div className="crumbs">
+          {crumbs.map((c, i) => (
+            <span key={i} className={i === crumbs.length - 1 ? 'cur' : ''}>
+              {c}{i < crumbs.length - 1 ? ' › ' : ''}
+            </span>
+          ))}
+        </div>
+        <div className="top-actions">
+          <span className="top-pill">{company} · {platformMeta.shortName}</span>
+          <button type="button" className="top-pill ai-btn" onClick={triggerRefresh}>↻ Đồng bộ dữ liệu</button>
+        </div>
+      </div>
+      <div className="page-head">
+        <div>
+          <h1>{title}</h1>
+          <p className="page-sub">Phân tích, đối chiếu và đánh giá hiệu quả từ 2 sheet BC_Chung & BC_Sale</p>
+        </div>
+        {f && (
+          <div className="seg">
+            {QUICK_RANGES.map(([k, lbl]) => (
+              <button key={k} type="button" className={f.range === k ? 'on' : ''} onClick={() => f.set({ r: k, f: null, t: null })}>
+                {lbl}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {f && <FilterBar f={f} compare={compare} />}
       {children}
     </div>
@@ -265,15 +301,15 @@ export function KpiGrid({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
         const good = d == null ? null : k.lowerBetter ? d < 0 : d > 0;
         return (
           <div key={k.label} className={'kpi' + (k.hero ? ' hero' : '')}>
-            <div className="kpi-top"><span>{k.label}</span><i>{k.icon}</i></div>
+            <div className="kpi-top"><i>{k.icon}</i><span>{k.label}</span></div>
             <div className="kpi-val">{k.value}</div>
-            {d != null && <div className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '▲' : '▼'} {pct(Math.abs(d))} <small>so với kỳ trước</small></div>}
+            {d != null && <div className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))} <small>vs kỳ trước</small></div>}
             {k.sub && d == null && <div className="kpi-sub">{k.sub}</div>}
             {k.spark && daily && daily.length > 1 && (
               <div className="spark">
-                <ResponsiveContainer width="100%" height={34}>
+                <ResponsiveContainer width="100%" height={28}>
                   <AreaChart data={daily} margin={{ top: 2, bottom: 0, left: 0, right: 0 }}>
-                    <Area type="monotone" dataKey={k.spark} stroke={k.hero ? '#fff' : '#c8102e'} fill={k.hero ? 'rgba(255,255,255,.25)' : 'rgba(200,16,46,.12)'} strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                    <Area type="monotone" dataKey={k.spark} stroke="#0e7a48" fill="rgba(14,122,72,.14)" strokeWidth={1.75} dot={false} isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -365,9 +401,9 @@ export function SpendRevenueDaily({ daily }: { daily: any[] }) {
         <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => v.toFixed(1)} tick={{ fontSize: 11 }} width={36} />
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any, n: any) => (n === 'ROAS' ? Number(v).toFixed(2) : money(Number(v)))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar yAxisId="l" dataKey="spend" name="Ngân sách" fill="#f2b8c0" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#c8102e" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Line yAxisId="r" type="monotone" dataKey="roas" name="ROAS" stroke="#111827" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Bar yAxisId="l" dataKey="spend" name="Ngân sách" fill="#bbf7d0" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#0e7a48" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Line yAxisId="r" type="monotone" dataKey="roas" name="ROAS" stroke="#064e3b" strokeWidth={2} dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
   );
