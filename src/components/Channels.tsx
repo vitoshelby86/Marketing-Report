@@ -217,10 +217,10 @@ export function ChannelOverviewPage() {
 // ---------- Organic: so sánh kênh ----------
 
 export function OrganicComparePage() {
-  const { f, channelLabel, data, loading, error } = useChannels();
+  const { f, channelLabel, data, loading, error } = useChannels(true);
   const rows = data?.organic || [];
   return (
-    <PageShell crumbs={['Organic', 'So sánh kênh']} title="So sánh kênh Organic" f={f}>
+    <PageShell crumbs={['Organic', 'So sánh kênh']} title={`So sánh kênh Organic · ${channelLabel}`} f={f} channels>
       <State loading={loading} error={error} />
       {data && (
         <>
@@ -266,10 +266,10 @@ export function OrganicComparePage() {
 // ---------- Paid Media: so sánh kênh ----------
 
 export function PaidComparePage() {
-  const { f, channelLabel, data, loading, error } = useChannels();
+  const { f, channelLabel, data, loading, error } = useChannels(true);
   const rows = data?.paid || [];
   return (
-    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title="So sánh kênh Paid Media" f={f}>
+    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title={`So sánh kênh Paid Media · ${channelLabel}`} f={f} channels>
       <State loading={loading} error={error} />
       {data && (
         <>
