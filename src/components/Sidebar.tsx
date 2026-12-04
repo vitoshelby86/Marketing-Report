@@ -75,7 +75,7 @@ export default function Sidebar() {
       label: 'Organic',
       icon: 'organic',
       items: [
-        ['/organic', 'So sánh kênh'],
+        ['/organic', 'Tổng quan'],
         ['/facebook/organic', 'Facebook trang'],
         ['/youtube/organic', 'YouTube kênh'],
         ['/video-organic', 'TikTok video'],
@@ -87,7 +87,7 @@ export default function Sidebar() {
       label: 'Paid Media',
       icon: 'paid',
       items: [
-        ['/paid', 'So sánh kênh'],
+        ['/paid', 'Tổng quan'],
         ['/facebook/quang-cao', 'Facebook quảng cáo'],
         ['/youtube/quang-cao', 'YouTube quảng cáo'],
         ['/tiktok/gmv-max', 'TikTok quảng cáo (GMV Max)'],

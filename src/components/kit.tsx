@@ -8,6 +8,7 @@ import {
 import { PALETTE, addDays, deltaPct, dmy, dmyFull, int, money, pct, todayVN } from './format';
 import { useReportContext } from '@/lib/context';
 import { CHANNELS } from '@/lib/platformConfig';
+import { KpiCustomizer, useKpiLayout } from './KpiCustomize';
 
 /* ---------------- Bộ lọc ---------------- */
 export type Filters = { from: string; to: string; cmp: '' | 'prev' | 'yoy'; range: string; qs: string };
@@ -339,7 +340,36 @@ function KpiGlyph({ icon }: { icon?: string }) {
   }
 }
 
-export function KpiGrid({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
+/**
+ * Lưới KPI. Có `customKey` thì người xem bật/tắt và kéo thả thứ tự được (lưu theo trình duyệt);
+ * `extra` là các chỉ số tắt sẵn, bật lên khi cần.
+ */
+export function KpiGrid({ items, daily, customKey, extra = [] }: { items: KpiDef[]; daily?: any[]; customKey?: string; extra?: KpiDef[] }) {
+  const all = [...items, ...extra].filter((k, i, arr) => arr.findIndex((x) => x.label === k.label) === i);
+  const lay = useKpiLayout(customKey, all.map((k) => k.label), items.map((k) => k.label));
+  const [editing, setEditing] = useState(false);
+  const hasHero = items.some((k) => k.hero);
+  const shown = customKey ? lay.visible.map((l, i) => ({ ...all.find((k) => k.label === l)!, hero: hasHero && i === 0 })) : items;
+  return (
+    <>
+      {customKey && (
+        <div className="kc-bar">
+          {lay.customized && <span className="kc-state">Đã tuỳ chỉnh</span>}
+          <button type="button" className="kc-open" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+            Tuỳ chỉnh chỉ số
+          </button>
+        </div>
+      )}
+      {customKey && editing && <KpiCustomizer lay={lay} onClose={() => setEditing(false)} />}
+      {customKey && !shown.length && <p className="page-sub" style={{ margin: '0 0 14px' }}>Đã tắt hết chỉ số. Bấm "Tuỳ chỉnh chỉ số" để bật lại.</p>}
+      <KpiCards items={shown} daily={daily} />
+    </>
+  );
+}
+
+function KpiCards({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
+  if (!items.length) return null;
   return (
     <div className="kpis">
       {items.map((k) => {

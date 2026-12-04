@@ -49,7 +49,11 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
             <p className="page-sub" style={{ margin: '0 0 10px' }}>So sánh với {data.prevRange.from} → {data.prevRange.to}.</p>
           )}
           <>
-              <KpiGrid items={(data.kpis as Metric[]).map((m, i) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.note, hero: i === 0, cur: m.value, prev: m.prev, lowerBetter: lowerBetter(m.label) }))} />
+              <KpiGrid
+                customKey={src}
+                items={(data.kpis as Metric[]).map((m, i) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.note, hero: i === 0, cur: m.value, prev: m.prev, lowerBetter: lowerBetter(m.label) }))}
+                extra={((data.groups || []) as { items: Metric[] }[]).flatMap((g) => g.items).map((m) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.note, cur: m.value, prev: m.prev, lowerBetter: lowerBetter(m.label) }))}
+              />
               {data.groups?.length > 0 && (
                 <div className="grid2">
                   {data.groups.map((g: { title: string; items: Metric[] }) => (

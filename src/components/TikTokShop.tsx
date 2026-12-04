@@ -20,8 +20,9 @@ export function fmtMetric(v: number, fmt: Fmt): string {
 
 const ICON: Record<Fmt, string> = { vnd: '₫', usd: '₫', int: '#', pct: '%', dec: '×', sec: '◔', hours: '◔' };
 
-function Kpis({ items }: { items: Metric[] }) {
-  return <KpiGrid items={items.map((m, i) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.sub, hero: i === 0 }))} />;
+function Kpis({ items, groups, k }: { items: Metric[]; groups?: Group[]; k: string }) {
+  const toDef = (m: Metric, i = -1) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.sub, hero: i === 0 });
+  return <KpiGrid customKey={k} items={items.map(toDef)} extra={(groups || []).flatMap((g) => g.items).map((m) => toDef(m))} />;
 }
 
 function Groups({ groups }: { groups: Group[] }) {
@@ -87,7 +88,7 @@ export function TikTokGmvPage() {
       {data && !data.error && (
         <>
           {data.fxNote && <p className="page-sub" style={{ margin: '0 0 10px' }}>Tiền USD đã quy đổi sang VND. {data.fxNote}.</p>}
-          <Kpis items={data.kpis} />
+          <Kpis items={data.kpis} groups={data.groups} k="tt_gmv" />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
           <div className="grid2">
@@ -134,7 +135,7 @@ export function TikTokLivePage() {
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
-          <Kpis items={data.kpis} />
+          <Kpis items={data.kpis} groups={data.groups} k="tt_live" />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
           <div className="grid2">
@@ -182,7 +183,7 @@ export function TikTokOrdersPage() {
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
-          <Kpis items={data.kpis} />
+          <Kpis items={data.kpis} groups={data.groups} k="tt_orders" />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
           <div className="grid2">
@@ -247,7 +248,7 @@ export function TikTokFinancePage() {
           <Insight>
             Lọc theo ngày quyết toán. Số âm là khoản sàn trừ (phí, hoa hồng, hoàn tiền), số dương là khoản cộng cho người bán.
           </Insight>
-          <Kpis items={data.kpis} />
+          <Kpis items={data.kpis} groups={data.groups} k="tt_finance" />
           <Card title="Đối soát với tab TikTok_Orders" sub="Đơn không hủy tạo trong kỳ so với các đơn đã có dòng quyết toán">
             <ul className="kv">
               <li><b>Đơn không hủy trong kỳ</b><span>{int(r.ordersValid)}</span></li>

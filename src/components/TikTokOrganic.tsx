@@ -39,7 +39,7 @@ export function TikTokOrganicPage() {
             <b>{int(t.videos_with_orders)}</b> video ra đơn, tạo <b>{money(t.gmv)}₫</b> GMV; video đứng đầu chiếm{' '}
             <b>{pct(t.gmv > 0 ? (data.videos[0].gmv / t.gmv) * 100 : 0)}</b> tổng GMV.
           </Insight>
-          <KpiGrid items={kpis} />
+          <KpiGrid customKey="tt_organic" items={kpis} />
 
           <div className="grid2">
             <Card title="GMV theo nhà sáng tạo" sub="Kênh / tài khoản đăng video">

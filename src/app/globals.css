@@ -603,3 +603,29 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
 .nav-empty { flex: none; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.7); font-size: 10.5px; font-weight: 600; line-height: 17px; }
 .pick-label { align-self: center; padding: 0 4px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); flex: none; }
 .pick-empty { margin-left: 6px; font-size: 10.5px; font-weight: 600; opacity: 0.7; }
+
+/* Tuỳ chỉnh chỉ số */
+.kc-bar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -4px 0 8px; }
+.kc-state { font-size: 11.5px; color: var(--muted); }
+.kc-open { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--brand-d); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.kc-open:hover, .kc-open[aria-expanded='true'] { background: var(--brand-soft); border-color: var(--brand-mint); }
+.kc-panel { margin: 0 0 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.kc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.kc-head b { display: block; font-size: 14px; color: var(--text); }
+.kc-head span { font-size: 12px; color: var(--muted); }
+.kc-actions { display: flex; gap: 8px; align-items: center; }
+.kc-link { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; text-decoration: underline; }
+.kc-link:disabled { opacity: 0.45; cursor: default; text-decoration: none; }
+.kc-done { padding: 6px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.kc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.kc-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); touch-action: manipulation; }
+.kc-row.off .kc-label span { color: var(--muted); }
+.kc-row.dragging { position: relative; z-index: 2; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14); border-color: var(--brand-mint); }
+.kc-handle { flex: none; display: grid; place-items: center; width: 24px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.kc-handle:active { cursor: grabbing; }
+.kc-label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.kc-label input { accent-color: var(--brand); width: 16px; height: 16px; flex: none; }
+.kc-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-moves { display: flex; gap: 2px; flex: none; }
+.kc-moves button { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font-size: 12px; cursor: pointer; }
+.kc-moves button:disabled { opacity: 0.35; cursor: default; }

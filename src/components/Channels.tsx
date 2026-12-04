@@ -203,8 +203,8 @@ export function ChannelOverviewPage() {
               ]}
             />
             <p className="ov-more">
-              <Link href="/organic">So sánh kênh Organic →</Link>
-              <Link href="/paid">So sánh kênh Paid Media →</Link>
+              <Link href="/organic">Tổng quan Organic →</Link>
+              <Link href="/paid">Tổng quan Paid Media →</Link>
             </p>
           </Card>
 
@@ -248,22 +248,107 @@ function ChannelPicker({ p }: { p: ReturnType<typeof usePicked> }) {
   );
 }
 
-// ---------- Organic: so sánh kênh ----------
+// ---------- Tổng quan nhóm: cộng các kênh đang chọn ----------
+
+const sumK = (rows: any[], key: string) => rows.reduce((a, r) => a + (Number(r[key]) || 0), 0);
+/** Tổng kỳ trước; null khi không có kỳ so sánh. */
+const sumPrev = (rows: any[], key: string, hasPrev: boolean) => (hasPrev ? rows.reduce((a, r) => a + (Number(r.prev?.[key]) || 0), 0) : null);
+const ratio = (a: number | null, b: number | null) => (a != null && b ? a / b : null);
+const kd = (label: string, icon: string, cur: number | null, value: string, prev: number | null, extra: any = {}) => ({ label, icon, value, cur: cur ?? 0, prev, lowerBetter: lowerBetter(label), ...extra });
+
+function topBy(rows: any[], key: string) {
+  return rows.filter((r) => (Number(r[key]) || 0) > 0).sort((a, b) => b[key] - a[key]);
+}
+function biggestMove(rows: any[], key: string, hasPrev: boolean) {
+  if (!hasPrev) return null;
+  return rows.map((r) => ({ r, diff: (Number(r[key]) || 0) - (Number(r.prev?.[key]) || 0) })).filter((x) => x.diff !== 0).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0] || null;
+}
+
+function Points({ list }: { list: string[] }) {
+  return (
+    <Card title="Điểm chính" sub="Tính tự động từ số liệu các kênh đang chọn">
+      <ul className="ov-points">{list.map((x) => <li key={x}>{x}</li>)}</ul>
+    </Card>
+  );
+}
+
+function organicPoints(rows: any[], hasPrev: boolean): string[] {
+  const out: string[] = [];
+  const rev = sumK(rows, 'revenue');
+  const views = sumK(rows, 'views');
+  if (rev > 0) {
+    const top = topBy(rows, 'revenue');
+    let line = top.length === 1 ? `Chỉ ${top[0].channel} có doanh thu Organic: ${int(rev)}₫.` : `${top[0].channel} mang về nhiều doanh thu Organic nhất: ${int(top[0].revenue)}₫ (${pct((top[0].revenue / rev) * 100, 0)} tổng).`;
+    const mv = biggestMove(rows, 'revenue', hasPrev);
+    if (mv) line += ` Biến động lớn nhất: ${mv.r.channel} ${mv.diff > 0 ? 'tăng' : 'giảm'} ${int(Math.abs(mv.diff))}₫ so với kỳ trước.`;
+    out.push(line);
+  }
+  if (views > 0) {
+    const tv = topBy(rows, 'views');
+    const er = rows.filter((r) => r.engagementRate != null && r.views > 0).sort((a, b) => b.engagementRate - a.engagementRate);
+    out.push(`${tv[0].channel} có nhiều lượt xem nhất: ${int(tv[0].views)} (${pct((tv[0].views / views) * 100, 0)} tổng).${er.length > 1 ? ` Tỉ lệ tương tác cao nhất: ${er[0].channel} (${pct(er[0].engagementRate, 2)}).` : ''}`);
+    const per = rows.filter((r) => r.revenuePer1kViews > 0).sort((a, b) => b.revenuePer1kViews - a.revenuePer1kViews);
+    if (per.length) out.push(`${per[0].channel} chuyển lượt xem thành doanh thu tốt nhất: ${int(per[0].revenuePer1kViews)}₫ trên 1.000 lượt xem.`);
+  }
+  if (!out.length) out.push('Chưa có số liệu Organic của các kênh đang chọn trong kỳ.');
+  return out;
+}
+
+function paidPoints(rows: any[], hasPrev: boolean): string[] {
+  const out: string[] = [];
+  const spend = sumK(rows, 'spend');
+  const rev = sumK(rows, 'revenue');
+  if (spend > 0) {
+    const top = topBy(rows, 'spend');
+    out.push(`Chi phí quảng cáo ${int(spend)}₫, doanh thu ${int(rev)}₫, ROI ${dec(rev / spend, 2)}.${top.length > 1 ? ` ${top[0].channel} tiêu nhiều nhất (${pct((top[0].spend / spend) * 100, 0)} chi phí).` : ` Toàn bộ chi phí nằm ở ${top[0].channel}.`}`);
+    const rois = rows.filter((r) => r.spend > 0 && r.roas != null).sort((a, b) => b.roas - a.roas);
+    if (rois.length > 1) out.push(`ROI cao nhất: ${rois[0].channel} (${dec(rois[0].roas, 2)}); thấp nhất: ${rois[rois.length - 1].channel} (${dec(rois[rois.length - 1].roas, 2)}).`);
+    const mv = biggestMove(rows, 'spend', hasPrev);
+    if (mv) out.push(`Chi phí ${mv.r.channel} ${mv.diff > 0 ? 'tăng' : 'giảm'} ${int(Math.abs(mv.diff))}₫ so với kỳ trước, biến động lớn nhất trong các kênh.`);
+  }
+  if (!out.length) out.push('Chưa có chi phí quảng cáo của các kênh đang chọn trong kỳ.');
+  return out;
+}
+
+// ---------- Organic: tổng quan và so sánh kênh ----------
 
 export function OrganicComparePage() {
   const { f, data, loading, error } = useChannels();
   const p = usePicked(data);
   const rows = p.keep(data?.organic || []);
   return (
-    <PageShell crumbs={['Organic', 'So sánh kênh']} title="So sánh kênh Organic" f={f}>
+    <PageShell crumbs={['Organic', 'Tổng quan']} title="Tổng quan Organic" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
           <ChannelPicker p={p} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           <PrevNote range={data.prevRange} />
-          <Insight>Lượt xem, tương tác, người theo dõi mới và doanh thu từ nội dung tự nhiên của Facebook, YouTube, TikTok và Shopee. Ô "—" là kênh không có cột đó trong Sheet.</Insight>
-          <Card title="Bảng so sánh kênh Organic">
+          {rows.length > 0 && (() => {
+            const hp = !!data.prevRange;
+            const views = sumK(rows, 'views'), eng = sumK(rows, 'engagement');
+            const pv = sumPrev(rows, 'views', hp), pe = sumPrev(rows, 'engagement', hp);
+            return (
+              <KpiGrid
+                customKey="ov_organic"
+                items={[
+                  kd('Doanh thu Organic', '₫', sumK(rows, 'revenue'), vnd(sumK(rows, 'revenue')), sumPrev(rows, 'revenue', hp), { hero: true }),
+                  kd('Đơn Organic', '#', sumK(rows, 'orders'), num(sumK(rows, 'orders')), sumPrev(rows, 'orders', hp)),
+                  kd('Lượt xem', '↗', views, num(views), pv),
+                  kd('Tương tác', '☺', eng, num(eng), pe),
+                  kd('Tỉ lệ tương tác', '%', ratio(eng * 100, views), rate(ratio(eng * 100, views)), ratio(pe != null ? pe * 100 : null, pv), { note: 'Tương tác / lượt xem' }),
+                  kd('Theo dõi mới', '☺', sumK(rows, 'followers'), num(sumK(rows, 'followers')), sumPrev(rows, 'followers', hp)),
+                ]}
+              />
+            );
+          })()}
+          {rows.length > 0 && <Points list={organicPoints(rows, !!data.prevRange)} />}
+          {data.daily.some((d: any) => d['Doanh thu organic']) && (
+            <Card title="Doanh thu Organic theo ngày" sub="Cộng tất cả kênh có số theo ngày; video TikTok không có số theo ngày">
+              <TimeLines data={data.daily} keys={['Doanh thu organic']} prefix="" fmt={(v) => `${int(v)}₫`} />
+            </Card>
+          )}
+          <Card title="Bảng so sánh kênh Organic" sub='Ô "—" là kênh không có cột đó trong Sheet'>
             <DataTable
               first={channelCol}
               rows={rows}
@@ -307,17 +392,33 @@ export function PaidComparePage() {
   const p = usePicked(data);
   const rows = p.keep(data?.paid || []);
   return (
-    <PageShell crumbs={['Paid Media', 'So sánh kênh']} title="So sánh kênh Paid Media" f={f}>
+    <PageShell crumbs={['Paid Media', 'Tổng quan']} title="Tổng quan Paid Media" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
           <ChannelPicker p={p} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           <PrevNote range={data.prevRange} />
-          <Insight>
-            Chi phí, phân phối và hiệu quả quảng cáo của Facebook Ads, YouTube Ads, TikTok GMV Max và Shopee Ads. CTR, CPC, CPM, CPA và ROI tính lại từ tổng của kỳ.
-          </Insight>
-          <Card title="Bảng so sánh kênh quảng cáo">
+          {rows.length > 0 && (() => {
+            const hp = !!data.prevRange;
+            const sp = sumK(rows, 'spend'), rv = sumK(rows, 'revenue'), cv = sumK(rows, 'conversions');
+            const psp = sumPrev(rows, 'spend', hp), prv = sumPrev(rows, 'revenue', hp), pcv = sumPrev(rows, 'conversions', hp);
+            return (
+              <KpiGrid
+                customKey="ov_paid"
+                items={[
+                  kd('Chi phí quảng cáo', '₫', sp, vnd(sp), psp, { hero: true }),
+                  kd('Doanh thu từ quảng cáo', '₫', rv, vnd(rv), prv),
+                  kd('ROI', '×', ratio(rv, sp), times(ratio(rv, sp)), ratio(prv, psp), { note: 'Doanh thu / chi phí' }),
+                  kd('Chuyển đổi / đơn', '#', cv, num(cv), pcv),
+                  kd('Chi phí / chuyển đổi', '₫', ratio(sp, cv), vnd(ratio(sp, cv)), ratio(psp, pcv)),
+                  kd('Chi phí / doanh thu', '%', ratio(sp * 100, rv), rate(ratio(sp * 100, rv)), ratio(psp != null ? psp * 100 : null, prv)),
+                ]}
+              />
+            );
+          })()}
+          {rows.length > 0 && <Points list={paidPoints(rows, !!data.prevRange)} />}
+          <Card title="Bảng so sánh kênh quảng cáo" sub="CTR, CPC, CPM, CPA và ROI tính lại từ tổng của kỳ">
             <DataTable
               first={channelCol}
               rows={rows}
