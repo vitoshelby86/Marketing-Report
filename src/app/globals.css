@@ -605,10 +605,6 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
 .pick-empty { margin-left: 6px; font-size: 10.5px; font-weight: 600; opacity: 0.7; }
 
 /* Tuỳ chỉnh chỉ số */
-.kc-bar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -4px 0 8px; }
-.kc-state { font-size: 11.5px; color: var(--muted); }
-.kc-open { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--brand-d); font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.kc-open:hover, .kc-open[aria-expanded='true'] { background: var(--brand-soft); border-color: var(--brand-mint); }
 .kc-panel { margin: 0 0 14px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .kc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .kc-head b { display: block; font-size: 14px; color: var(--text); }
@@ -629,3 +625,19 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
 .kc-moves { display: flex; gap: 2px; flex: none; }
 .kc-moves button { width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font-size: 12px; cursor: pointer; }
 .kc-moves button:disabled { opacity: 0.35; cursor: default; }
+
+/* Cài đặt */
+.set-grid { display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start; }
+.set-pages { display: flex; flex-direction: column; gap: 2px; }
+.set-pages > div { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.sub-head-l { padding: 4px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.set-page { text-align: left; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13px; cursor: pointer; }
+.set-page:hover { background: var(--brand-soft); }
+.set-page.on { background: var(--brand-soft); color: var(--brand-d); font-weight: 600; }
+.set-body .kc-panel { margin: 0; }
+@media (max-width: 860px) {
+  .set-grid { grid-template-columns: 1fr; }
+  .set-pages { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 12px; }
+  .set-pages > div { flex-direction: row; align-items: center; flex: none; margin: 0; }
+  .set-page { white-space: nowrap; }
+}

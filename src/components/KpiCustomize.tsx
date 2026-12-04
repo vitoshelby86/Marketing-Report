@@ -8,6 +8,33 @@ import { CSS } from '@dnd-kit/utilities';
 export type KpiLayout = { order: string[]; on: string[]; known: string[] };
 
 const storeKey = (key: string) => `kpi-layout:${key}`;
+const CATALOG_KEY = 'kpi-catalog';
+
+/** Danh sách chỉ số của từng trang, ghi lại mỗi lần trang được mở để trang Cài đặt biết có những chỉ số nào. */
+export type KpiCatalog = Record<string, { labels: string[]; defaultOn: string[] }>;
+
+export function readKpiCatalog(): KpiCatalog {
+  try {
+    return JSON.parse(window.localStorage.getItem(CATALOG_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+export function registerKpiCatalog(key: string, labels: string[], defaultOn: string[]) {
+  try {
+    const cat = readKpiCatalog();
+    const prev = cat[key];
+    // Gộp với danh sách cũ: chỉ số bằng 0 trong kỳ này có thể bị ẩn khỏi dữ liệu nhưng vẫn cần chỉnh được
+    const merged = Array.from(new Set([...(prev?.labels || []), ...labels]));
+    const on = Array.from(new Set([...(prev?.defaultOn || []), ...defaultOn]));
+    if (prev && merged.length === prev.labels.length && on.length === prev.defaultOn.length) return;
+    cat[key] = { labels: merged, defaultOn: on };
+    window.localStorage.setItem(CATALOG_KEY, JSON.stringify(cat));
+  } catch {
+    /* trình duyệt chặn lưu trữ */
+  }
+}
 
 function readLayout(key: string): KpiLayout | null {
   try {
@@ -85,7 +112,7 @@ function Row({ id, index, total, on, onToggle, onMove }: { id: string; index: nu
   );
 }
 
-export function KpiCustomizer({ lay, onClose }: { lay: ReturnType<typeof useKpiLayout>; onClose: () => void }) {
+export function KpiCustomizer({ lay, title = 'Tuỳ chỉnh chỉ số', onClose }: { lay: ReturnType<typeof useKpiLayout>; title?: string; onClose?: () => void }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -95,15 +122,15 @@ export function KpiCustomizer({ lay, onClose }: { lay: ReturnType<typeof useKpiL
     lay.move(lay.order.indexOf(String(e.active.id)), lay.order.indexOf(String(e.over.id)));
   };
   return (
-    <div className="kc-panel" role="region" aria-label="Tuỳ chỉnh chỉ số">
+    <div className="kc-panel" role="region" aria-label={title}>
       <div className="kc-head">
         <div>
-          <b>Tuỳ chỉnh chỉ số</b>
-          <span>Bật hoặc tắt chỉ số, kéo thả để đổi thứ tự. Đang hiện {lay.visible.length}/{lay.order.length}. Cài đặt lưu trên trình duyệt này.</span>
+          <b>{title}</b>
+          <span>Đang hiện {lay.visible.length}/{lay.order.length} chỉ số. Ô đứng đầu là ô lớn trên trang.</span>
         </div>
         <div className="kc-actions">
           <button type="button" className="kc-link" onClick={lay.reset} disabled={!lay.customized}>Khôi phục mặc định</button>
-          <button type="button" className="kc-done" onClick={onClose}>Xong</button>
+          {onClose && <button type="button" className="kc-done" onClick={onClose}>Xong</button>}
         </div>
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

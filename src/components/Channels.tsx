@@ -223,7 +223,7 @@ function usePicked(data: any, listKey = 'mix') {
   const mix: { channel: string; lastDate: string | null }[] = data?.[listKey] || [];
   const all = mix.map((m) => m.channel);
   const filled = mix.filter((m) => m.lastDate).map((m) => m.channel);
-  const sel = picked ?? (filled.length ? filled : all);
+  const sel = picked ?? all;
   const toggle = (ch: string) => setPicked(sel.includes(ch) ? sel.filter((x) => x !== ch) : all.filter((x) => x === ch || sel.includes(x)));
   return { all, filled, sel, toggle, keep: (rows: any[]): any[] => rows.filter((x) => sel.includes(x.channel)) };
 }

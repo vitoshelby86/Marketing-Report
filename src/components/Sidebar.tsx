@@ -55,18 +55,7 @@ export default function Sidebar() {
   // Xếp theo câu hỏi kinh doanh: bán được gì, nội dung tự nhiên mang về gì, tiền quảng cáo hiệu quả không
   const GROUPS: NavGroup[] = [
     { id: 'overview', label: 'Tổng quan', icon: 'overview', href: '/tong-quan' },
-    {
-      id: 'sales',
-      label: 'Bán hàng',
-      icon: 'sales',
-      items: [
-        ['/don-hang', 'Tổng quan'],
-        ['/tiktok/don-hang', 'Đơn TikTok Shop'],
-        ['/shopee/don-hang', 'Đơn Shopee'],
-        ['/facebook/don-hang', 'Đơn Facebook'],
-        ['/youtube/don-hang', 'Đơn YouTube'],
-      ],
-    },
+    { id: 'sales', label: 'Bán hàng', icon: 'sales', href: '/don-hang' },
     {
       id: 'organic',
       label: 'Organic',
@@ -152,7 +141,7 @@ export default function Sidebar() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [navOpen]);
-  const activeLabel = GROUPS.flatMap((g) => (g.href ? [[g.href, g.label] as [string, string]] : g.items || [])).find(([href]) => href && href === path)?.[1] || (path === '/poscake' ? 'Nguồn dữ liệu' : '');
+  const activeLabel = GROUPS.flatMap((g) => (g.href ? [[g.href, g.label] as [string, string]] : g.items || [])).find(([href]) => href && href === path)?.[1] || (path === '/cai-dat' ? 'Cài đặt' : path === '/poscake' ? 'Nguồn dữ liệu' : '');
 
   return (
     <>
@@ -221,9 +210,9 @@ export default function Sidebar() {
       </nav>
 
       <div className="side-bottom">
-        <Link href={linkTo('/poscake')} className={'nav-item' + (path === '/poscake' ? ' on' : '')}>
+        <Link href={linkTo('/cai-dat')} className={'nav-item' + (path === '/cai-dat' || path === '/poscake' ? ' on' : '')}>
           <i aria-hidden="true"><NavIcon name="settings" /></i>
-          <span>Nguồn dữ liệu</span>
+          <span>Cài đặt</span>
         </Link>
 
         <div className="side-foot">
