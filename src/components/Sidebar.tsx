@@ -163,6 +163,7 @@ export default function Sidebar() {
       <button type="button" className="mbar-btn" aria-label="Mở menu" aria-expanded={navOpen} aria-controls="side-nav" onClick={() => setNavOpen(true)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
+      <img src="/images/logo-mark-white.png" alt="" className="mbar-logo" width={160} height={162} />
       <b>TRÀ DƯỢC VIỆT NAM</b>
       {activeLabel && <span>{activeLabel}</span>}
     </div>
@@ -172,14 +173,9 @@ export default function Sidebar() {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <div className="brand">
-        <div className="logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-          </svg>
-        </div>
-        <div>
-          <b>{company === 'Tất cả' ? 'TRÀ DƯỢC VIỆT NAM' : company}</b>
+        <img src="/images/logo-white.png" alt="Trà Dược Việt Nam" className="brand-logo" width={480} height={330} />
+        <div className="brand-sub">
+          {company !== 'Tất cả' && <b>{company}</b>}
           <span>Tinh hoa từ thiên nhiên · {channelLabel}</span>
         </div>
       </div>

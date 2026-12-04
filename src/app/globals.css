@@ -40,15 +40,10 @@ button, input, select { font: inherit; }
   flex-direction: column;
   overflow-y: auto;
 }
-.brand { display: flex; gap: 10px; align-items: center; padding: 2px 8px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 12px; }
-.brand .logo {
-  width: 36px; height: 36px; border-radius: 10px;
-  background: linear-gradient(135deg, #22c55e, #15803d);
-  color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px;
-  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
-}
-.brand b { display: block; line-height: 1.15; font-size: 13.5px; color: #fff; letter-spacing: 0.01em; }
-.brand span { font-size: 11px; color: rgba(187, 247, 208, 0.78); }
+.brand { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 8px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 12px; text-align: center; }
+.brand-logo { display: block; width: 150px; height: auto; }
+.brand-sub b { display: block; line-height: 1.15; font-size: 13px; color: #fff; }
+.brand-sub span { font-size: 11px; color: rgba(187, 247, 208, 0.78); }
 
 .ws-box {
   background: rgba(255, 255, 255, 0.06);
@@ -436,6 +431,7 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
     background: linear-gradient(90deg, #052216, #0a3322);
     box-shadow: 0 2px 10px rgba(5, 34, 22, 0.25);
   }
+  .mbar-logo { width: 26px; height: auto; flex: none; }
   .mbar b { font-size: 13px; letter-spacing: 0.01em; white-space: nowrap; }
   .mbar span { margin-left: auto; font-size: 12px; color: rgba(187, 247, 208, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .mbar-btn {
@@ -452,7 +448,7 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
     display: grid; place-items: center; position: absolute; top: 14px; right: 10px; width: 36px; height: 36px; padding: 0;
     background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; color: #fff;
   }
-  .brand { padding-right: 48px; }
+  .brand { padding: 6px 48px 16px; }
   .side-scrim { position: fixed; inset: 0; z-index: 55; background: rgba(5, 20, 13, 0.5); }
   .nav-item, .sub-item { min-height: 40px; display: flex; align-items: center; }
 
