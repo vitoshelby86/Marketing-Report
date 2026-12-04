@@ -207,12 +207,39 @@ async function compute(q: ChannelQuery) {
     shopRevenue: sum(shop, 'revenue'),
   };
 
+  // Tổng hợp theo kênh: Tổng doanh thu = Organic + Paid Media; lastDate là ngày gần nhất có số liệu (mọi thời gian)
+  const LD = (r: any) => (r && 'lastDate' in r ? (r.lastDate as string | null) : null);
+  const maxDate = (...ds: (string | null | undefined)[]) => ds.filter(Boolean).sort().pop() || null;
+  const lastDates: Record<string, string | null> = {
+    Facebook: maxDate(LD(c.fbAds), LD(c.fbIns), LD(c.fbOrd)),
+    YouTube: maxDate(LD(c.ytAds), LD(c.ytIns), LD(c.ytOrd)),
+    TikTok: maxDate(LD(c.ttGmv), LD(c.ttOrd), c.ds.tiktokVideoRange?.to),
+    Shopee: maxDate(LD(c.spAds), LD(c.spLive), LD(c.spOrd)),
+  };
+  const mix = organic.map((o) => {
+    const p = paid.find((x) => x.channel === o.channel);
+    const organicRevenue = o.revenue || 0;
+    const paidRevenue = p?.revenue || 0;
+    const spend = p?.spend || 0;
+    return {
+      channel: o.channel,
+      organicRevenue,
+      paidRevenue,
+      total: organicRevenue + paidRevenue,
+      spend,
+      roi: div(paidRevenue, spend),
+      lastDate: lastDates[o.channel] || null,
+      organicHref: o.href,
+      paidHref: p?.href || '',
+    };
+  });
+
   const notes: string[] = [];
   if (on('TikTok') && c.ttGmv.fxNote) notes.push(`Chi phí và doanh thu GMV Max (USD) quy đổi sang VND: ${c.ttGmv.fxNote}.`);
   if (on('TikTok') && c.ds.tiktokVideoRange) notes.push(`Số liệu video TikTok là cộng dồn của tab TikTok_Organic_Insights (${c.ds.tiktokVideoRange.from} → ${c.ds.tiktokVideoRange.to}); bộ lọc ngày áp theo ngày đăng video.`);
   if (on('TikTok') || on('Shopee')) notes.push('Doanh thu Organic của TikTok là GMV video (tab TikTok_Organic_Insights), của Shopee là GMV Live & Video; doanh thu đơn của sàn (mọi nguồn) xem ở bảng đối chiếu. Video TikTok không có số theo ngày nên không nằm trong biểu đồ theo ngày.');
 
-  return { organic, paid, shop, daily, totals, fx, notes, tiktokError: c.ds.tiktokError || null };
+  return { organic, paid, shop, mix, daily, totals, fx, notes, tiktokError: c.ds.tiktokError || null };
 }
 
 export async function buildChannelCompare(q: ChannelQuery) {
@@ -226,6 +253,7 @@ export async function buildChannelCompare(q: ChannelQuery) {
     organic: withPrev(cur.organic, prev.organic),
     paid: withPrev(cur.paid, prev.paid),
     shop: withPrev(cur.shop, prev.shop),
+    mix: withPrev(cur.mix, prev.mix),
     prevRange: pr,
     prevTotals: prev.totals,
   };

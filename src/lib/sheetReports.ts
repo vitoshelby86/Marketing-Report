@@ -451,6 +451,10 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     return { sums, derived, ctx };
   };
 
+  // Ngày gần nhất có số liệu khác 0 (không phụ thuộc bộ lọc), dùng cho dòng "cập nhật đến"
+  const metricKeys = spec.metrics.map((m) => col(m.col)).filter(Boolean) as string[];
+  const lastDate = withDate.reduce((acc, x) => (x.date && x.date > acc && metricKeys.some((k) => toNum(x.r[k]) !== 0) ? x.date : acc), '') || null;
+
   const tot = aggregate(rows);
   const prevRange = isAll ? null : comparePeriod(q.from, q.to, q.cmp || 'prev');
   const prevTot = prevRange ? aggregate(withDate.filter((x) => x.date && x.date >= prevRange.from && x.date <= prevRange.to)) : null;
@@ -513,6 +517,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     totals: { ...tot.sums, ...tot.derived } as Record<string, number>,
     count: tot.ctx,
     totalRows: all.length,
+    lastDate,
     rows: rows.length,
     allZero,
     prevRange,

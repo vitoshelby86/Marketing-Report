@@ -82,6 +82,7 @@ export async function buildTikTokGmv(q: TikTokQuery) {
   const col = makeCol(all[0]);
   const c = (name: string) => col(name) || '';
   const rows = all.filter((r) => inRange(toIsoDate(r[c('theo ngày')]), q.from, q.to));
+  const lastDate = all.reduce((acc, r) => { const d = toIsoDate(r[c('theo ngày')]); return d && d > acc && toNum(r[c('chi phí')]) !== 0 ? d : acc; }, '') || null;
   const sourceCurrency = (rows[0]?.[c('đơn vị tiền tệ')] || all[0]?.[c('đơn vị tiền tệ')] || 'USD').trim().toUpperCase();
   // Tiền USD quy đổi sang VND theo tỉ giá bán Vietcombank; giá trị gốc USD hiện kèm bên dưới
   const fx = sourceCurrency === 'USD' ? ds.fx?.rate || FALLBACK_USD_TO_VND : 1;
@@ -171,6 +172,7 @@ export async function buildTikTokGmv(q: TikTokQuery) {
 
   return {
     rows: rows.length,
+    lastDate,
     currency,
     sourceCurrency,
     fx,
@@ -523,7 +525,8 @@ export async function buildTikTokOrders(q: TikTokQuery) {
     hour: Array.from({ length: 24 }, (_, h) => ({ h, orders: orders.filter((o) => o.hour === h).length })).filter((x) => x.orders > 0),
   };
 
-  return { rows: orders.length, kpis: k.shown, groups, hiddenZero: hidden, daily, products, breakdowns };
+  const lastDate = allOrders.reduce((acc, o) => (o.date && o.date > acc ? o.date : acc), '') || null;
+  return { rows: orders.length, lastDate, kpis: k.shown, groups, hiddenZero: hidden, daily, products, breakdowns };
 }
 
 // ---------- Finance ----------

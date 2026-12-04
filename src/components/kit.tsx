@@ -316,7 +316,7 @@ export function State({ loading, error }: { loading: boolean; error: string; emp
 
 /* ---------------- KPI ---------------- */
 export type KpiDef = {
-  label: string; icon?: string; value: string; sub?: string; cur?: number; prev?: number | null; lowerBetter?: boolean; spark?: string; hero?: boolean;
+  label: string; icon?: string; value: string; sub?: string; cur?: number; prev?: number | null; lowerBetter?: boolean; spark?: string; hero?: boolean; note?: React.ReactNode;
 };
 
 function KpiGlyph({ icon }: { icon?: string }) {
@@ -351,6 +351,7 @@ export function KpiGrid({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
             <div className="kpi-val">{k.value}</div>
             {d != null && <div className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))} <small>vs kỳ trước</small></div>}
             {k.sub && d == null && <div className="kpi-sub">{k.sub}</div>}
+            {k.note && <div className="kpi-sub">{k.note}</div>}
             {k.spark && daily && daily.length > 1 && (
               <div className="spark">
                 <ResponsiveContainer width="100%" height={28}>
