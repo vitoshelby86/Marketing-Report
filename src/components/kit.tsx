@@ -200,7 +200,7 @@ export function FilterBar({ f, compare = true }: { f: ReturnType<typeof useFilte
             {f.cmp !== 'off' && (
               <>
                 <select value={f.cmp} onChange={(e) => f.set({ cmp: e.target.value === 'prev' ? null : e.target.value })}>
-                  <option value="prev">Kỳ trước (tháng: cùng ngày tháng trước)</option>
+                  <option value="prev">Kỳ trước</option>
                   <option value="yoy">Cùng kỳ năm trước</option>
                 </select>
                 <span className="muted cmp-txt">{compareText(f)}</span>
@@ -275,7 +275,6 @@ export function PageShell({ crumbs, title, children, f, compare, channels, adPla
       <div className="page-head">
         <div>
           <h1>{title}</h1>
-          <p className="page-sub">Organic và Paid Media từ Google Sheet của Facebook · YouTube · TikTok · Shopee</p>
         </div>
         {f && (
           <div className="seg">
@@ -370,7 +369,7 @@ export function State({ loading, error }: { loading: boolean; error: string; emp
 
 /* ---------------- KPI ---------------- */
 export type KpiDef = {
-  label: string; icon?: string; value: string; sub?: string; cur?: number; prev?: number | null; lowerBetter?: boolean; spark?: string; hero?: boolean; note?: React.ReactNode;
+  label: string; icon?: string; value: string; sub?: string; cur?: number | null; prev?: number | null; prevValue?: string; lowerBetter?: boolean; spark?: string; hero?: boolean; note?: React.ReactNode;
 };
 
 function KpiGlyph({ icon }: { icon?: string }) {
@@ -427,8 +426,13 @@ function KpiCards({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
               {def && <span className="kpi-info" tabIndex={0} role="note" aria-label={def.note} data-tip={def.note}>?</span>}
             </div>
             <div className="kpi-val">{k.value}</div>
-            {d != null && <div className={'delta ' + deltaClass(k.label, d, k.lowerBetter)}>{d > 0 ? '↑' : d < 0 ? '↓' : ''} {pct(Math.abs(d))} <small>vs kỳ trước</small></div>}
-            {k.sub && d == null && <div className="kpi-sub">{k.sub}</div>}
+            {d != null && (
+              <div className={'delta ' + deltaClass(k.label, d, k.lowerBetter)}>
+                {d > 0 ? '↑' : d < 0 ? '↓' : ''} {pct(Math.abs(d))}
+                <small className="prev">{k.prevValue ? `Kỳ trước: ${k.prevValue}` : 'so với kỳ trước'}</small>
+              </div>
+            )}
+            {k.sub && <div className="kpi-sub">{k.sub}</div>}
             {k.note && <div className="kpi-sub">{k.note}</div>}
             {k.spark && daily && daily.length > 1 && (
               <div className="spark">

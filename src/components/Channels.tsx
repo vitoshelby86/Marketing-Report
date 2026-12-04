@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { CHANNELS } from '@/lib/platformConfig';
 import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
-import { dec, deltaPct, dmyFull, int, pct } from './format';
+import { dec, deltaPct, int, pct } from './format';
 import { useReportContext } from '@/lib/context';
 import { deltaClass, lowerBetter } from '@/lib/metrics';
 
@@ -36,23 +36,20 @@ function withDelta(fmt: (v: number | null) => string, key: string, label: string
 }
 const col = (key: string, label: string, fmt: (v: number | null) => string, extra: any = {}) => ({ key, label, fmt: withDelta(fmt, key, label), ...extra });
 
-function PrevNote({ range }: { range?: { from: string; to: string } | null }) {
-  if (!range) return <p className="page-sub" style={{ margin: '0 0 10px' }}>Chọn một khoảng thời gian (7 ngày, tháng này…) để so sánh với kỳ trước.</p>;
-  return <p className="page-sub" style={{ margin: '0 0 10px' }}>So sánh với {range.from} → {range.to}.</p>;
-}
-
 const channelCol = { key: 'channel', label: 'Kênh', fmt: (v: string, r: any) => <Link href={r.href}>{v}</Link> };
 
-function Notes({ list }: { list?: string[] }) {
-  if (!list?.length) return null;
+/** Ghi chú cách tính, đặt ngay dưới thẻ KPI để người xem thấy cạnh con số. `keep` lọc ghi chú liên quan tới trang. */
+function Notes({ list, keep }: { list?: string[]; keep?: (n: string) => boolean }) {
+  const shown = (list || []).filter((n) => !keep || keep(n));
+  if (!shown.length) return null;
   return (
-    <>
-      {list.map((n) => (
-        <p key={n} className="page-sub" style={{ margin: '4px 0' }}>{n}</p>
-      ))}
-    </>
+    <div className="kpi-notes" role="note">
+      {shown.map((n) => <p key={n}>{n}</p>)}
+    </div>
   );
 }
+
+const isFxNote = (n: string) => n.includes('quy đổi');
 
 function Sources({ rows }: { rows: { channel: string; source: string }[] }) {
   return (
@@ -176,7 +173,6 @@ export function ChannelOverviewPage() {
   const { f, channel, channelLabel, data, loading, error } = useChannels(true);
   const t = data?.totals;
   const pt = data?.prevTotals;
-  const k = (label: string, icon: string, cur: number, value: string, prev: number | null | undefined, extra: any = {}) => ({ label, icon, value, cur, prev: prev ?? null, lowerBetter: lowerBetter(label), ...extra });
   const roi = (x: any) => (x?.paidSpend ? x.paidRevenue / x.paidSpend : null);
   const totalOf = (x: any) => (x ? x.organicRevenue + x.paidRevenue : null);
   const shareOf = (part: number, x: any) => (totalOf(x) ? `${pct((part / totalOf(x)!) * 100, 0)} tổng doanh thu` : 'Chưa có doanh thu');
@@ -210,19 +206,19 @@ export function ChannelOverviewPage() {
       <State loading={loading} error={error} />
       {t && (
         <>
-          <PrevNote range={data.prevRange} />
 
           {/* ---- Tầng 1: số chốt ---- */}
           <KpiGrid
             items={[
-              k('Tổng doanh thu', '₫', total, vnd(total), totalOf(pt), { hero: true, note: 'Organic + Paid Media' }),
-              k('Doanh thu Organic', '₫', t.organicRevenue, vnd(t.organicRevenue), pt?.organicRevenue, { note: shareOf(t.organicRevenue, t) }),
-              k('Doanh thu Paid Media', '₫', t.paidRevenue, vnd(t.paidRevenue), pt?.paidRevenue, { note: shareOf(t.paidRevenue, t) }),
-              k('Chi phí quảng cáo', '₫', t.paidSpend, vnd(t.paidSpend), pt?.paidSpend, { note: total ? `${pct((t.paidSpend / total) * 100, 1)} tổng doanh thu` : 'Chưa có doanh thu' }),
-              k('ROI Paid Media', '×', roi(t) ?? 0, dec(roi(t) ?? 0, 2), roi(pt), { note: 'Doanh thu Paid / chi phí' }),
+              kd('Tổng doanh thu', '₫', total, vnd, totalOf(pt), { hero: true, note: 'Organic + Paid Media' }),
+              kd('Doanh thu Organic', '₫', t.organicRevenue, vnd, pt?.organicRevenue ?? null, { note: shareOf(t.organicRevenue, t) }),
+              kd('Doanh thu Paid Media', '₫', t.paidRevenue, vnd, pt?.paidRevenue ?? null, { note: shareOf(t.paidRevenue, t) }),
+              kd('Chi phí quảng cáo', '₫', t.paidSpend, vnd, pt?.paidSpend ?? null, { note: total ? `${pct((t.paidSpend / total) * 100, 1)} tổng doanh thu` : 'Chưa có doanh thu' }),
+              kd('ROI Paid Media', '×', roi(t), times, roi(pt), { note: 'Doanh thu Paid / chi phí' }),
             ]}
           />
           {shopNote && <p className="page-sub" style={{ margin: '0 0 12px' }}>{shopNote}</p>}
+          <Notes list={data.notes} />
 
           <GoalCard f={f} mix={mix} t={t} channel={channel} />
 
@@ -230,15 +226,6 @@ export function ChannelOverviewPage() {
             <ul className="ov-points">
               {buildPoints(mix, t, pt).map((x) => <li key={x}>{x}</li>)}
             </ul>
-            <p className="ov-fresh">
-              <b>Cập nhật đến:</b>{' '}
-              {mix.map((m, i) => (
-                <span key={m.channel}>
-                  {i > 0 && ' · '}
-                  {m.channel} {m.lastDate ? dmyFull(m.lastDate) : <em>chưa nhập</em>}
-                </span>
-              ))}
-            </p>
           </Card>
 
           {/* ---- Tầng 2: bảng kênh ---- */}
@@ -276,7 +263,6 @@ export function ChannelOverviewPage() {
             </p>
           </Card>
 
-          <Notes list={data.notes} />
           {data.tiktokError && <div className="state err">TikTok: {data.tiktokError}</div>}
         </>
       )}
@@ -322,7 +308,8 @@ const sumK = (rows: any[], key: string) => rows.reduce((a, r) => a + (Number(r[k
 /** Tổng kỳ trước; null khi không có kỳ so sánh. */
 const sumPrev = (rows: any[], key: string, hasPrev: boolean) => (hasPrev ? rows.reduce((a, r) => a + (Number(r.prev?.[key]) || 0), 0) : null);
 const ratio = (a: number | null, b: number | null) => (a != null && b ? a / b : null);
-const kd = (label: string, icon: string, cur: number | null, value: string, prev: number | null, extra: any = {}) => ({ label, icon, value, cur: cur ?? 0, prev, lowerBetter: lowerBetter(label), ...extra });
+/** Thẻ KPI: cur null (không có số) hiện "—" và không có mũi tên; prevValue là số kỳ trước đã định dạng. */
+const kd = (label: string, icon: string, cur: number | null, fmt: (v: number | null) => string, prev: number | null, extra: any = {}) => ({ label, icon, value: fmt(cur), cur, prev, prevValue: prev != null ? fmt(prev) : undefined, lowerBetter: lowerBetter(label), ...extra });
 
 function topBy(rows: any[], key: string) {
   return rows.filter((r) => (Number(r[key]) || 0) > 0).sort((a, b) => b[key] - a[key]);
@@ -391,7 +378,6 @@ export function OrganicComparePage() {
         <>
           <ChannelPicker p={p} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
-          <PrevNote range={data.prevRange} />
           {rows.length > 0 && (() => {
             const hp = !!data.prevRange;
             const views = sumK(rows, 'views'), eng = sumK(rows, 'engagement');
@@ -400,16 +386,17 @@ export function OrganicComparePage() {
               <KpiGrid
                 customKey="ov_organic"
                 items={[
-                  kd('Doanh thu Organic', '₫', sumK(rows, 'revenue'), vnd(sumK(rows, 'revenue')), sumPrev(rows, 'revenue', hp), { hero: true }),
-                  kd('Đơn Organic', '#', sumK(rows, 'orders'), num(sumK(rows, 'orders')), sumPrev(rows, 'orders', hp)),
-                  kd('Lượt xem', '↗', views, num(views), pv),
-                  kd('Tương tác', '☺', eng, num(eng), pe),
-                  kd('Tỉ lệ tương tác', '%', ratio(eng * 100, views), rate(ratio(eng * 100, views)), ratio(pe != null ? pe * 100 : null, pv), { note: 'Tương tác / lượt xem' }),
-                  kd('Theo dõi mới', '☺', sumK(rows, 'followers'), num(sumK(rows, 'followers')), sumPrev(rows, 'followers', hp)),
+                  kd('Doanh thu Organic', '₫', sumK(rows, 'revenue'), vnd, sumPrev(rows, 'revenue', hp), { hero: true }),
+                  kd('Đơn Organic', '#', sumK(rows, 'orders'), num, sumPrev(rows, 'orders', hp)),
+                  kd('Lượt xem', '↗', views, num, pv),
+                  kd('Tương tác', '☺', eng, num, pe),
+                  kd('Tỉ lệ tương tác', '%', ratio(eng * 100, views), rate, ratio(pe != null ? pe * 100 : null, pv), { note: 'Tương tác / lượt xem' }),
+                  kd('Theo dõi mới', '☺', sumK(rows, 'followers'), num, sumPrev(rows, 'followers', hp)),
                 ]}
               />
             );
           })()}
+          <Notes list={data.notes} keep={(n) => !isFxNote(n)} />
           {rows.length > 0 && <Points list={organicPoints(rows, !!data.prevRange)} />}
           {data.daily.some((d: any) => d['Doanh thu organic']) && (
             <Card title="Doanh thu Organic theo ngày" sub="Cộng tất cả kênh có số theo ngày; video TikTok không có số theo ngày">
@@ -446,7 +433,6 @@ export function OrganicComparePage() {
             </Card>
           </div>
           <Sources rows={rows} />
-          <Notes list={data.notes} />
         </>
       )}
     </PageShell>
@@ -466,7 +452,6 @@ export function PaidComparePage() {
         <>
           <ChannelPicker p={p} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
-          <PrevNote range={data.prevRange} />
           {rows.length > 0 && (() => {
             const hp = !!data.prevRange;
             const sp = sumK(rows, 'spend'), rv = sumK(rows, 'revenue'), cv = sumK(rows, 'conversions');
@@ -475,16 +460,17 @@ export function PaidComparePage() {
               <KpiGrid
                 customKey="ov_paid"
                 items={[
-                  kd('Chi phí quảng cáo', '₫', sp, vnd(sp), psp, { hero: true }),
-                  kd('Doanh thu từ quảng cáo', '₫', rv, vnd(rv), prv),
-                  kd('ROI', '×', ratio(rv, sp), times(ratio(rv, sp)), ratio(prv, psp), { note: 'Doanh thu / chi phí' }),
-                  kd('Chuyển đổi / đơn', '#', cv, num(cv), pcv),
-                  kd('Chi phí / chuyển đổi', '₫', ratio(sp, cv), vnd(ratio(sp, cv)), ratio(psp, pcv)),
-                  kd('Chi phí / doanh thu', '%', ratio(sp * 100, rv), rate(ratio(sp * 100, rv)), ratio(psp != null ? psp * 100 : null, prv)),
+                  kd('Chi phí quảng cáo', '₫', sp, vnd, psp, { hero: true }),
+                  kd('Doanh thu từ quảng cáo', '₫', rv, vnd, prv),
+                  kd('ROI', '×', ratio(rv, sp), times, ratio(prv, psp), { note: 'Doanh thu / chi phí' }),
+                  kd('Chuyển đổi / đơn', '#', cv, num, pcv),
+                  kd('Chi phí / chuyển đổi', '₫', ratio(sp, cv), vnd, ratio(psp, pcv)),
+                  kd('Chi phí / doanh thu', '%', ratio(sp * 100, rv), rate, ratio(psp != null ? psp * 100 : null, prv)),
                 ]}
               />
             );
           })()}
+          <Notes list={data.notes} keep={isFxNote} />
           {rows.length > 0 && <Points list={paidPoints(rows, !!data.prevRange)} />}
           <Card title="Bảng so sánh kênh quảng cáo" sub="CTR, CPC, CPM, CPA và ROI tính lại từ tổng của kỳ">
             <DataTable
@@ -564,22 +550,21 @@ export function SalesComparePage() {
         <>
           <ChannelPicker p={p} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
-          <PrevNote range={data.prevRange} />
           {rows.length > 0 && (
             <KpiGrid
               customKey="ov_sales"
               items={[
-                kd('Doanh thu đơn hàng', '₫', rv, vnd(rv), prv, { hero: true }),
-                kd('Số đơn', '#', od, num(od), pod, { note: 'Đơn không hủy' }),
-                kd('Giá trị đơn trung bình', '₫', ratio(rv, od), vnd(ratio(rv, od)), ratio(prv, pod), { note: 'Doanh thu / đơn không hủy' }),
-                kd('Đơn hủy', '#', cc, num(cc), pcc),
-                kd('Tỉ lệ hủy', '%', ratio(cc * 100, od + cc), rate(ratio(cc * 100, od + cc)), ratio(pcc != null ? pcc * 100 : null, pod != null && pcc != null ? pod + pcc : null), { note: 'Đơn hủy / tổng đơn (kể cả hủy)' }),
+                kd('Doanh thu đơn hàng', '₫', rv, vnd, prv, { hero: true }),
+                kd('Số đơn', '#', od, num, pod, { note: 'Đơn không hủy' }),
+                kd('Giá trị đơn trung bình', '₫', ratio(rv, od), vnd, ratio(prv, pod), { note: 'Doanh thu / đơn không hủy' }),
+                kd('Đơn hủy', '#', cc, num, pcc),
+                kd('Tỉ lệ hủy', '%', ratio(cc * 100, od + cc), rate, ratio(pcc != null ? pcc * 100 : null, pod != null && pcc != null ? pod + pcc : null), { note: 'Đơn hủy / tổng đơn (kể cả hủy)' }),
               ]}
             />
           )}
           {rows.length > 0 && <Points list={salesPoints(rows, hp)} />}
           {data.daily.length > 1 && (
-            <Card title="Đơn hàng và doanh thu theo ngày" sub="Cộng tất cả kênh, không theo lựa chọn ở trên">
+            <Card title="Doanh thu đơn hàng theo ngày" sub="Đơn không hủy, cộng tất cả kênh (không theo lựa chọn ở trên)">
               <TimeLines data={data.daily} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} />
             </Card>
           )}
