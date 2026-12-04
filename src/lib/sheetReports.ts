@@ -522,6 +522,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     allZero,
     prevRange,
     tracked: metricsOut.map((m) => m.label),
+    kpiLabels: metricsOut.filter((m) => m.kpi).map((m) => m.label),
     kpis,
     groups,
     hiddenZero,
