@@ -727,7 +727,7 @@ function parseTikTokVideos(csv: string): { rows: TikTokVideoRow[]; range: { from
   return { rows, range };
 }
 
-async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<string> {
+export async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<string> {
   try {
     const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
     const res = await fetch(url, { cache: 'no-store' });
@@ -746,7 +746,7 @@ async function fetchSheetCsvOptional(sheetId: string, tabName: string): Promise<
  * Cần vì gviz trả về tab ĐẦU TIÊN khi tên tab không tồn tại, làm số liệu bị lẫn giữa các tab.
  * Trả null nếu không đọc được danh sách (khi đó bỏ qua bước kiểm tra).
  */
-async function listSheetTabs(sheetId: string): Promise<string[] | null> {
+export async function listSheetTabs(sheetId: string): Promise<string[] | null> {
   try {
     const res = await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/htmlview`, { cache: 'no-store' });
     if (!res.ok) return null;

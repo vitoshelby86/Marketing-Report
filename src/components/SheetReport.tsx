@@ -7,13 +7,13 @@ type Fmt = 'vnd' | 'int' | 'pct' | 'dec' | 'sec' | 'hours';
 type Metric = { label: string; value: number; prev?: number | null; fmt: Fmt; note?: string };
 
 /** Chỉ số càng thấp càng tốt: đơn giá (CPC, CPM, CPV, chi phí / …), ACOS, phí, hủy. */
-export const lowerBetter = (label: string) => /^(cpc|cpm|cpv)|chi phí \/|acos|phí|hủy/i.test(label);
+import { deltaClass, lowerBetter } from '@/lib/metrics';
+export { lowerBetter };
 
 function Delta({ m }: { m: Metric }) {
   const d = m.prev == null ? null : deltaPct(m.value, m.prev);
   if (d == null) return null;
-  const good = lowerBetter(m.label) ? d < 0 : d > 0;
-  return <small className={'delta ' + (good ? 'up' : 'down')} style={{ marginLeft: 6 }}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))}</small>;
+  return <small className={'delta ' + deltaClass(m.label, d)} style={{ marginLeft: 6 }}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))}</small>;
 }
 
 const ICON: Record<Fmt, string> = { vnd: '₫', int: '#', pct: '%', dec: '×', sec: '◔', hours: '◔' };

@@ -5,7 +5,7 @@ import { CHANNELS } from '@/lib/platformConfig';
 import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
 import { dec, deltaPct, dmyFull, int, pct } from './format';
 import { useReportContext } from '@/lib/context';
-import { lowerBetter } from './SheetReport';
+import { deltaClass, lowerBetter } from '@/lib/metrics';
 
 const NA = '—';
 const vnd = (v: number | null) => (v == null ? NA : `${int(v)}₫`);
@@ -27,10 +27,9 @@ function withDelta(fmt: (v: number | null) => string, key: string, label: string
     const p = r.prev?.[key];
     const d = v == null || p == null ? null : deltaPct(v, p);
     if (d == null) return fmt(v);
-    const good = lowerBetter(label) ? d < 0 : d > 0;
     return (
       <>
-        {fmt(v)} <small className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '↑' : '↓'}{pct(Math.abs(d), 0)}</small>
+        {fmt(v)} <small className={'delta ' + deltaClass(label, d)}>{d > 0 ? '↑' : '↓'}{pct(Math.abs(d), 0)}</small>
       </>
     );
   };
@@ -106,8 +105,76 @@ function buildPoints(mix: MixRow[], t: any, pt: any): string[] {
   return out;
 }
 
+/** Tiến độ so với mục tiêu tháng: chỉ hiện khi kỳ đang xem bắt đầu từ ngày 1 và nằm trong một tháng. */
+function GoalCard({ f, mix, t, channel }: { f: { from: string; to: string; range: string }; mix: MixRow[]; t: any; channel: string }) {
+  const month = f.range !== 'all' && f.from.slice(8) === '01' && f.from.slice(0, 7) === f.to.slice(0, 7) ? f.from.slice(0, 7) : '';
+  const { data } = useFetch<any>(month ? `/api/report/targets?month=${month}` : null);
+  if (!month || !data) return null;
+  const [y, m] = month.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dayNow = Number(f.to.slice(8));
+  const daysLeft = daysInMonth - dayNow;
+  const label = `${String(m).padStart(2, '0')}/${y}`;
+  // Đang lọc một kênh thì chỉ so mục tiêu của kênh đó
+  const label0 = CHANNELS.find((c) => c.id === channel)?.label;
+  const items: { channel: string; revenueTarget: number | null; budget: number | null }[] = (data.items || []).filter((x: any) => channel === 'all' || x.channel === label0);
+  if (!data.found || !items.length) {
+    return (
+      <Card title={`Mục tiêu tháng ${label}`}>
+        <p className="goal-sub" style={{ margin: 0 }}>
+          {data.found
+            ? <>Tab {data.tab} (Sheet {data.where}) chưa có dòng cho tháng {label}.</>
+            : <>Chưa có mục tiêu. Thêm tab <b>Muc_tieu</b> vào một Google Sheet của các kênh, với các cột: Tháng (ví dụ 12/2026), Kênh (Tất cả, TikTok, Facebook, YouTube, Shopee), Mục tiêu doanh thu, Ngân sách quảng cáo.</>}
+        </p>
+      </Card>
+    );
+  }
+  const actualOf = (ch: string) => (ch === 'Tất cả' ? { rev: t.organicRevenue + t.paidRevenue, spend: t.paidSpend } : (() => { const r = mix.find((x) => x.channel === ch); return { rev: r?.total || 0, spend: r?.spend || 0 }; })());
+  const order = ['Tất cả', ...CHANNELS.map((c) => c.label)];
+  const sorted = [...items].sort((a, b) => (order.indexOf(a.channel) === -1 ? 99 : order.indexOf(a.channel)) - (order.indexOf(b.channel) === -1 ? 99 : order.indexOf(b.channel)));
+  const pace = (dayNow / daysInMonth) * 100;
+  const Bar = ({ name, actual, target, kind }: { name: string; actual: number; target: number; kind: 'rev' | 'spend' }) => {
+    const p = target ? (actual / target) * 100 : 0;
+    const need = kind === 'rev' && daysLeft > 0 && actual < target ? (target - actual) / daysLeft : null;
+    return (
+      <div className="goal-row">
+        <div className="goal-head">
+          <b>{name}</b>
+          <span>{int(actual)}₫ / {int(target)}₫ · {pct(p, 0)}</span>
+        </div>
+        <div className="goal-track" role="progressbar" aria-valuenow={Math.round(p)} aria-valuemin={0} aria-valuemax={100} aria-label={name}>
+          <div className={'goal-fill' + (kind === 'spend' && p > 100 ? ' over' : '')} style={{ width: `${Math.min(p, 100)}%` }} />
+          {f.range === 'month' && <div className="goal-pace" style={{ left: `${pace}%` }} title={`Đã qua ${dayNow}/${daysInMonth} ngày`} />}
+        </div>
+        {kind === 'rev' && f.range === 'month' && (
+          <div className="goal-sub">
+            {actual >= target ? 'Đã đạt mục tiêu.' : `Còn ${daysLeft} ngày, cần ${int(need || 0)}₫ mỗi ngày để đạt.`}
+          </div>
+        )}
+        {kind === 'spend' && <div className="goal-sub">Đã dùng {pct(p, 0)} ngân sách quảng cáo{p > 100 ? ', vượt ngân sách' : ''}.</div>}
+      </div>
+    );
+  };
+  return (
+    <Card title={`Mục tiêu tháng ${label}`} sub={`Từ tab ${data.tab} (Sheet ${data.where})${f.range === 'month' ? ` · vạch đen là tiến độ thời gian: đã qua ${dayNow}/${daysInMonth} ngày` : ''}`}>
+      <div className="goal-list">
+        {sorted.map((it) => {
+          const a = actualOf(it.channel);
+          const name = it.channel === 'Tất cả' ? 'Toàn công ty' : it.channel;
+          return (
+            <div key={it.channel} className="goal-list">
+              {it.revenueTarget ? <Bar name={`${name} · doanh thu`} actual={a.rev} target={it.revenueTarget} kind="rev" /> : null}
+              {it.budget ? <Bar name={`${name} · ngân sách quảng cáo`} actual={a.spend} target={it.budget} kind="spend" /> : null}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export function ChannelOverviewPage() {
-  const { f, channelLabel, data, loading, error } = useChannels(true);
+  const { f, channel, channelLabel, data, loading, error } = useChannels(true);
   const t = data?.totals;
   const pt = data?.prevTotals;
   const k = (label: string, icon: string, cur: number, value: string, prev: number | null | undefined, extra: any = {}) => ({ label, icon, value, cur, prev: prev ?? null, lowerBetter: lowerBetter(label), ...extra });
@@ -157,6 +224,8 @@ export function ChannelOverviewPage() {
             ]}
           />
           {shopNote && <p className="page-sub" style={{ margin: '0 0 12px' }}>{shopNote}</p>}
+
+          <GoalCard f={f} mix={mix} t={t} channel={channel} />
 
           <Card title="Điểm chính" sub="Tính tự động từ số liệu trong kỳ">
             <ul className="ov-points">

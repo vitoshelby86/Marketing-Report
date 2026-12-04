@@ -9,9 +9,11 @@ import { PALETTE, addDays, deltaPct, dmy, dmyFull, int, money, pct, todayVN } fr
 import { useReportContext } from '@/lib/context';
 import { CHANNELS } from '@/lib/platformConfig';
 import { registerKpiCatalog, useKpiLayout } from './KpiCustomize';
+import { deltaClass, metricDef } from '@/lib/metrics';
+import { comparePeriod } from '@/lib/period';
 
 /* ---------------- Bộ lọc ---------------- */
-export type Filters = { from: string; to: string; cmp: '' | 'prev' | 'yoy'; range: string; qs: string };
+export type Filters = { from: string; to: string; cmp: 'prev' | 'yoy' | 'off'; range: string; qs: string };
 
 export const RANGES: [string, string][] = [
   ['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['7', '7 ngày qua'], ['14', '14 ngày qua'], ['28', '28 ngày qua'], ['30', '30 ngày qua'],
@@ -28,7 +30,8 @@ const firstOfMonth = (iso: string, monthOffset = 0) => {
 /** Quy đổi lựa chọn khoảng thời gian ra từ ngày - đến ngày (giờ Việt Nam). Neo theo ngày dữ liệu mới nhất nếu có. */
 export function resolveRange(range: string, customFrom?: string | null, customTo?: string | null, anchor?: string, minBound?: string) {
   const today = anchor || todayVN(), yesterday = addDays(today, -1);
-  const dow = new Date(today + 'T00:00:00Z').getUTCDay();
+  // Tuần bắt đầu từ Thứ Hai
+  const dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const weekStart = addDays(today, -dow);
   const qStart = (iso: string, offset = 0) => {
     const d = new Date(iso.slice(0, 7) + '-01T00:00:00Z');
@@ -56,9 +59,11 @@ export function useFilters(): Filters & { set: (p: Record<string, string | null>
   const router = useRouter();
   const path = usePathname();
   const { minDate, maxDate } = useReportContext();
-  const range = sp.get('r') || 'all';
+  // Mặc định xem tháng này và so với cùng kỳ tháng trước
+  const range = sp.get('r') || 'month';
   const { from, to } = resolveRange(range, sp.get('f'), sp.get('t'), maxDate || undefined, minDate || undefined);
-  const cmp = (sp.get('cmp') || '') as Filters['cmp'];
+  const raw = sp.get('cmp');
+  const cmp: Filters['cmp'] = raw === 'yoy' || raw === 'off' ? raw : 'prev';
   const qs = ['r', 'f', 't', 'cmp'].filter((k) => sp.get(k)).map((k) => `${k}=${sp.get(k)}`).join('&');
   const set = (p: Record<string, string | null>) => {
     const n = new URLSearchParams(sp.toString());
@@ -173,13 +178,9 @@ function DateRangePicker({ f }: { f: ReturnType<typeof useFilters> }) {
 }
 
 function compareText(f: ReturnType<typeof useFilters>) {
-  if (!f.cmp) return '';
-  const days = Math.round((+new Date(f.to) - +new Date(f.from)) / 86400000) + 1;
-  if (f.cmp === 'yoy') {
-    const y = (iso: string) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() - 1); return d.toISOString().slice(0, 10); };
-    return `Cùng kỳ năm trước: ${dmyFull(y(f.from))} – ${dmyFull(y(f.to))}`;
-  }
-  return `Trước đó ${days} ngày: ${dmyFull(addDays(f.from, -days))} – ${dmyFull(addDays(f.to, -days))}`;
+  const pr = comparePeriod(f.from, f.to, f.cmp);
+  if (!pr) return f.cmp === 'off' ? '' : 'Xem toàn bộ dữ liệu nên không có kỳ so sánh';
+  return `So với ${dmyFull(pr.from)} – ${dmyFull(pr.to)}`;
 }
 
 export function FilterBar({ f, compare = true }: { f: ReturnType<typeof useFilters>; compare?: boolean }) {
@@ -191,13 +192,13 @@ export function FilterBar({ f, compare = true }: { f: ReturnType<typeof useFilte
         {compare && (
           <>
             <label className="switch">
-              <input type="checkbox" checked={!!f.cmp} onChange={(e) => f.set({ cmp: e.target.checked ? 'prev' : null })} />
+              <input type="checkbox" checked={f.cmp !== 'off'} onChange={(e) => f.set({ cmp: e.target.checked ? null : 'off' })} />
               <i /> So sánh với
             </label>
-            {f.cmp && (
+            {f.cmp !== 'off' && (
               <>
-                <select value={f.cmp} onChange={(e) => f.set({ cmp: e.target.value })}>
-                  <option value="prev">Kỳ liền trước</option>
+                <select value={f.cmp} onChange={(e) => f.set({ cmp: e.target.value === 'prev' ? null : e.target.value })}>
+                  <option value="prev">Kỳ trước (tháng: cùng ngày tháng trước)</option>
                   <option value="yoy">Cùng kỳ năm trước</option>
                 </select>
                 <span className="muted cmp-txt">{compareText(f)}</span>
@@ -248,6 +249,7 @@ const QUICK_RANGES: [string, string][] = [
   ['7', '7 ngày'],
   ['30', '30 ngày'],
   ['month', 'Tháng này'],
+  ['lastmonth', 'Tháng trước'],
   ['all', 'Tối đa'],
 ];
 
@@ -284,6 +286,7 @@ export function PageShell({ crumbs, title, children, f, compare, channels, adPla
         )}
       </div>
       {f && <FilterBar f={f} compare={compare} />}
+      {f && <FreshnessBar f={f} />}
       {channels && (
         <div className="channel-bar" role="group" aria-label="Chọn kênh">
           {CHANNELS.map((c) => (
@@ -306,6 +309,54 @@ export function PageShell({ crumbs, title, children, f, compare, channels, adPla
       )}
       {children}
     </div>
+  );
+}
+
+const FRESH_PLATFORMS = ['TikTok', 'Facebook', 'YouTube', 'Shopee'];
+const isIso = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+const maxIso = (list: unknown[]) => list.filter(isIso).sort().pop() || null;
+
+/** Dòng "dữ liệu đến ngày" cho từng nền tảng, kèm cảnh báo ngày bị thiếu trong kỳ đang xem. */
+function FreshnessBar({ f }: { f: ReturnType<typeof useFilters> }) {
+  const all = f.range === 'all';
+  const { data } = useFetch<{ sources: any[] }>(`/api/sources?from=${all ? '' : f.from}&to=${all ? '' : f.to}`);
+  const sources = data?.sources;
+  if (!sources?.length) return null;
+  const end = all ? null : f.to > todayVN() ? todayVN() : f.to;
+  const plats = FRESH_PLATFORMS.map((name) => {
+    const list = sources.filter((x) => x.platform === name);
+    const has = list.some((x) => x.lastDate);
+    const date = maxIso(list.map((x) => x.dataDate ?? x.lastDate));
+    return { name, has, date };
+  });
+  const overall = maxIso(plats.map((x) => x.date));
+  const gaps = sources.filter((x) => Array.isArray(x.gaps) && x.gaps.length);
+  return (
+    <>
+      <div className="fresh-bar" role="status">
+        <span>Dữ liệu đến <b>{overall ? dmyFull(overall) : 'chưa có'}</b></span>
+        {plats.map((x) => {
+          const stale = x.date && end && x.date < end;
+          return (
+            <span key={x.name} className={'fb-src' + (!x.has ? ' none' : stale ? ' stale' : '')}>
+              <i aria-hidden="true" />
+              {x.name} {!x.has ? 'chưa nhập' : x.date ? `đến ${dmy(x.date)}` : 'có dữ liệu'}
+            </span>
+          );
+        })}
+      </div>
+      {gaps.length > 0 && (
+        <div className="fresh-warn">
+          Thiếu ngày trong kỳ:{' '}
+          {gaps.map((x, i) => (
+            <span key={x.key}>
+              {i > 0 && ' · '}
+              {x.title.includes(x.platform) ? x.title : `${x.platform} ${x.title}`} thiếu {x.gaps.length} ngày ({x.gaps.slice(0, 3).map(dmy).join(', ')}{x.gaps.length > 3 ? '…' : ''})
+            </span>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -366,12 +417,15 @@ function KpiCards({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
     <div className="kpis">
       {items.map((k) => {
         const d = k.cur != null ? deltaPct(k.cur, k.prev) : null;
-        const good = d == null ? null : k.lowerBetter ? d < 0 : d > 0;
+        const def = metricDef(k.label);
         return (
           <div key={k.label} className={'kpi' + (k.hero ? ' hero' : '')}>
-            <div className="kpi-top"><i aria-hidden="true"><KpiGlyph icon={k.icon} /></i><span>{k.label}</span></div>
+            <div className="kpi-top">
+              <i aria-hidden="true"><KpiGlyph icon={k.icon} /></i><span>{k.label}</span>
+              {def && <span className="kpi-info" tabIndex={0} role="note" aria-label={def.note} data-tip={def.note}>?</span>}
+            </div>
             <div className="kpi-val">{k.value}</div>
-            {d != null && <div className={'delta ' + (good ? 'up' : 'down')}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))} <small>vs kỳ trước</small></div>}
+            {d != null && <div className={'delta ' + deltaClass(k.label, d, k.lowerBetter)}>{d > 0 ? '↑' : d < 0 ? '↓' : ''} {pct(Math.abs(d))} <small>vs kỳ trước</small></div>}
             {k.sub && d == null && <div className="kpi-sub">{k.sub}</div>}
             {k.note && <div className="kpi-sub">{k.note}</div>}
             {k.spark && daily && daily.length > 1 && (

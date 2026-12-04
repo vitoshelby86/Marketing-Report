@@ -1,6 +1,6 @@
 import { toIsoDate, toNum } from './csv';
 import { PLATFORM_SOURCES, loadDataset } from './engine';
-import { comparePeriod } from './period';
+import { comparePeriod, missingDays } from './period';
 
 /**
  * Báo cáo dựng trực tiếp từ một tab của Google Sheet nền tảng (Facebook, YouTube, Shopee).
@@ -422,7 +422,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     }
   }
 
-  const aggregate = (list: { r: Row }[]) => {
+  const aggregate = (list: { r: Row }[], withValid = true): { sums: Record<string, number>; derived: Record<string, number>; ctx: { orders: number; cancelled: number; rows: number }; validSums: Record<string, number> | null } => {
     const sums: Record<string, number> = {};
     for (const m of spec.metrics) {
       const k = col(m.col);
@@ -448,12 +448,22 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     const s = (k: string) => sums[k] || 0;
     const derived: Record<string, number> = {};
     for (const dv of spec.derived || []) derived[dv.label] = dv.calc(s, ctx);
-    return { sums, derived, ctx };
+    // Tổng của riêng đơn không hủy, để mọi sàn tính doanh thu đơn cùng một cách
+    let validSums: Record<string, number> | null = null;
+    if (withValid && idKey && statusKey) validSums = aggregate(list.filter((x) => !cancelledIds.has(String(x.r[idKey] || '').trim())), false).sums;
+    return { sums, derived, ctx, validSums };
   };
 
   // Ngày gần nhất có số liệu khác 0 (không phụ thuộc bộ lọc), dùng cho dòng "cập nhật đến"
   const metricKeys = spec.metrics.map((m) => col(m.col)).filter(Boolean) as string[];
   const lastDate = withDate.reduce((acc, x) => (x.date && x.date > acc && metricKeys.some((k) => toNum(x.r[k]) !== 0) ? x.date : acc), '') || null;
+  // Ngày cuối có dòng dữ liệu (kể cả dòng toàn số 0). Chỉ tính khi nguồn đã từng có số thật, để dòng mẫu trống không bị coi là đã nhập.
+  const datedAll = withDate.map((x) => x.date).filter(Boolean).sort();
+  const dataDate = lastDate ? datedAll[datedAll.length - 1] || lastDate : null;
+  // Ngày bị thiếu trong kỳ: chỉ với tab ghi theo ngày (quảng cáo, insights), không áp cho tab đơn hàng vì có ngày không phát sinh đơn
+  const gapFrom = isAll ? datedAll[0] || '' : q.from! > (datedAll[0] || '') ? q.from! : datedAll[0] || '';
+  const gapTo = dataDate ? (q.to && q.to < dataDate ? q.to : dataDate) : '';
+  const gaps = !spec.idCol && dataDate ? missingDays(datedAll, gapFrom, gapTo) : [];
 
   const tot = aggregate(rows);
   const prevRange = isAll ? null : comparePeriod(q.from, q.to, q.cmp || 'prev');
@@ -479,7 +489,7 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
   ];
   const toRow = (label: string, list: { r: Row }[]) => {
     const a = aggregate(list);
-    const out: Record<string, any> = { label, rows: list.length, sums: a.sums };
+    const out: Record<string, any> = { label, rows: list.length, sums: a.sums, validSums: a.validSums };
     for (const tc of tableCols) out[tc.key] = tc.key in a.sums ? a.sums[tc.key] : a.derived[tc.key];
     return out;
   };
@@ -518,6 +528,9 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     count: tot.ctx,
     totalRows: all.length,
     lastDate,
+    dataDate,
+    gaps,
+    validTotals: tot.validSums,
     rows: rows.length,
     allZero,
     prevRange,
@@ -534,12 +547,14 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
 }
 
 /** Tình trạng đọc của mọi nguồn, dùng cho trang Nguồn dữ liệu. */
-export async function buildSourceStatus(refresh = false) {
+export async function buildSourceStatus(refresh = false, from = '', to = '') {
   const ds = await loadDataset(null, null, null, refresh);
-  const last = await Promise.all(Object.keys(PLATFORM_SOURCES).map((key) => buildSourceReport({ src: key }).then((r: any) => (r && 'lastDate' in r ? r.lastDate : null)).catch(() => null)));
+  const reps = await Promise.all(Object.keys(PLATFORM_SOURCES).map((key) => buildSourceReport({ src: key, from, to }).catch(() => null)));
   return Object.entries(PLATFORM_SOURCES).map(([key, s], i) => ({
     key,
-    lastDate: last[i] as string | null,
+    lastDate: ((reps[i] as any)?.lastDate ?? null) as string | null,
+    dataDate: ((reps[i] as any)?.dataDate ?? null) as string | null,
+    gaps: ((reps[i] as any)?.gaps ?? []) as string[],
     platform: s.platform,
     tab: s.tab,
     sheetUrl: `https://docs.google.com/spreadsheets/d/${s.sheetId}/edit`,
