@@ -601,3 +601,7 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
   .exec-row2, .exec-row3, .ai-diag { grid-template-columns: 1fr; }
   .exec-row2 > :first-child { grid-column: auto; }
 }
+
+.sub-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sub-item.empty > span { opacity: 0.62; }
+.nav-empty { flex: none; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.7); font-size: 10.5px; font-weight: 600; line-height: 17px; }

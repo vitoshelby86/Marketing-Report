@@ -19,7 +19,7 @@ export function SalesOverview() {
   const t = data?.totals, p = data?.prev;
   const k = (label: string, icon: string, key: string, value: string, extra: any = {}) => ({ label, icon, value, cur: t?.[key], prev: p?.[key], ...extra });
   return (
-    <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Tổng quan']} title="Tổng quan bán hàng" f={f}>
+    <PageShell crumbs={['Phân tích chi tiết', 'Kênh & bán hàng']} title="Tổng quan bán hàng" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !t?.total_orders} />
       {data && t && (
         <>
@@ -114,7 +114,7 @@ export function Products() {
   ];
   const withShare = (hasPrev ? all : rows).map((r) => ({ ...r, share: total ? (r.revenue / total) * 100 : 0, d_revenue: pctChange(r.revenue, r.prev?.revenue) }));
   return (
-    <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Theo sản phẩm']} title="Bán hàng theo sản phẩm" f={f}>
+    <PageShell crumbs={['Phân tích chi tiết', 'Sản phẩm']} title="Bán hàng theo sản phẩm" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
       {data && (
         <>
@@ -148,7 +148,7 @@ export function Provinces() {
   const prevTotal = hasPrev ? all.reduce((s, r) => s + (r.prev?.revenue || 0), 0) : null;
   const withShare = rows.map((r) => ({ ...r, share: total ? (r.revenue / total) * 100 : 0 }));
   return (
-    <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Theo tỉnh thành']} title="Bán hàng theo tỉnh thành" f={f}>
+    <PageShell crumbs={['Phân tích chi tiết', 'Tỉnh thành']} title="Bán hàng theo tỉnh thành" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
       {data && (
         <>
@@ -181,7 +181,7 @@ export function Customers() {
   const t = data?.totals, p = data?.prev?.totals;
   const per = (x: any, a: string, b: string) => (x && x[b] ? x[a] / x[b] : 0);
   return (
-    <PageShell crumbs={['Báo cáo', 'Báo cáo bán hàng', 'Khách hàng']} title="Khách hàng" f={f}>
+    <PageShell crumbs={['Phân tích chi tiết', 'Khách hàng']} title="Khách hàng" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !t?.customers} />
       {data && t && (
         <>
@@ -217,7 +217,7 @@ export function Growth() {
   const g = (v: any) => (v == null ? '–' : <span className={v >= 0 ? 'pos' : 'neg'}>{v >= 0 ? '▲' : '▼'} {pct(Math.abs(v))}</span>);
   const last = rows[rows.length - 1];
   return (
-    <PageShell crumbs={['Báo cáo', 'Phân tích chi tiết', 'Tăng trưởng theo tháng']} title="Tăng trưởng theo tháng">
+    <PageShell crumbs={['Phân tích chi tiết', 'Tăng trưởng tháng']} title="Tăng trưởng theo tháng">
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
       {data && (
         <>

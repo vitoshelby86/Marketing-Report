@@ -82,7 +82,7 @@ export function TikTokGmvPage() {
   const { f, data, loading, error } = useTikTok('gmv');
   const money = (v: number) => (data?.currency === 'USD' ? `$${dec(v, 2)}` : int(v));
   return (
-    <PageShell crumbs={['Paid Media', 'TikTok GMV Max']} title="Quảng cáo GMV Max" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'TikTok quảng cáo (GMV Max)']} title="Quảng cáo GMV Max" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -178,7 +178,7 @@ export function TikTokOrdersPage() {
   const { f, data, loading, error } = useTikTok('orders');
   const b = data?.breakdowns;
   return (
-    <PageShell crumbs={['Paid Media', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Bán hàng', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -240,7 +240,7 @@ export function TikTokFinancePage() {
   const { f, data, loading, error } = useTikTok('finance');
   const r = data?.reconcile;
   return (
-    <PageShell crumbs={['Paid Media', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Bán hàng', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>

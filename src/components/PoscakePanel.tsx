@@ -15,7 +15,7 @@ export default function PoscakePanel() {
   const sources = data?.sources || [];
 
   return (
-    <PageShell crumbs={['Cài đặt', 'Nguồn dữ liệu']} title="Nguồn dữ liệu">
+    <PageShell crumbs={['Nguồn dữ liệu']} title="Nguồn dữ liệu">
       <Insight>
         Mỗi nền tảng đọc từ một Google Sheet riêng (chia sẻ dạng ai có link đều xem được). Dữ liệu được làm mới sau 60 giây hoặc khi bấm Tải lại.
         Muốn đổi Sheet, đặt biến môi trường FACEBOOK_SHEET_ID, YOUTUBE_SHEET_ID, SHOPEE_SHEET_ID hoặc TIKTOK_SHEET_ID trên Vercel.

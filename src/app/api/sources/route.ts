@@ -17,6 +17,6 @@ export async function GET(req: NextRequest) {
     { key: 'tt_orders', tab: TIKTOK_TABS.orders, rows: tt.orders.length, title: 'Đơn hàng TikTok Shop' },
     { key: 'tt_finance', tab: TIKTOK_TABS.finance, rows: tt.finance.length, title: 'Tài chính TikTok Shop' },
     { key: 'tt_organic', tab: TIKTOK_TABS.organic, rows: ds.tiktokVideos.length, title: 'Video Organic (Organic)' },
-  ].map((x) => ({ ...x, platform: 'TikTok', sheetUrl: tiktokUrl, error: ds.sourceErrors[x.key] || ds.tiktokError || null }));
+  ].map((x) => ({ ...x, lastDate: x.rows > 0 ? 'có' : null, platform: 'TikTok', sheetUrl: tiktokUrl, error: ds.sourceErrors[x.key] || ds.tiktokError || null }));
   return NextResponse.json({ sources: [...platforms.map((p) => ({ ...p, platform: p.platform === 'facebook' ? 'Facebook' : p.platform === 'youtube' ? 'YouTube' : 'Shopee' })), ...tiktok] });
 }

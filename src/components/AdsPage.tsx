@@ -131,7 +131,7 @@ export default function AdsPage({ dim, title, entity, plural }: AdsConfig) {
   ] : [];
 
   return (
-    <PageShell crumbs={['Paid Media', platformMeta.name, title]} title={`${title} · ${platformMeta.shortName}`} f={f} adPlatforms>
+    <PageShell crumbs={['Phân tích chi tiết', platformMeta.name, title]} title={`${title} · ${platformMeta.shortName}`} f={f} adPlatforms>
       <State loading={loading} error={error} empty={!loading && !error && !rows.length} />
       {data && t && (
         <>

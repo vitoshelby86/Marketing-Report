@@ -20,6 +20,12 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...p}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>;
     case 'organic':
       return <svg {...p}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>;
+    case 'sales':
+      return <svg {...p}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>;
+    case 'paid':
+      return <svg {...p}><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>;
+    case 'detail':
+      return <svg {...p}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>;
     case 'settings':
       return <svg {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
     default:
@@ -46,27 +52,34 @@ export default function Sidebar() {
     .join('&');
   const linkTo = (href: string) => (!preserved ? href : `${href}?${preserved}`);
 
+  // Xếp theo câu hỏi kinh doanh: bán được gì, nội dung tự nhiên mang về gì, tiền quảng cáo hiệu quả không
   const GROUPS: NavGroup[] = [
     { id: 'overview', label: 'Tổng quan', icon: 'overview', href: '/tong-quan' },
+    {
+      id: 'sales',
+      label: 'Bán hàng',
+      icon: 'sales',
+      items: [
+        ['', 'Đơn hàng theo kênh'],
+        ['/tiktok/don-hang', 'Đơn TikTok Shop'],
+        ['/shopee/don-hang', 'Đơn Shopee'],
+        ['/facebook/don-hang', 'Đơn Facebook'],
+        ['/youtube/don-hang', 'Đơn YouTube'],
+        ['', 'Tài chính & đối soát'],
+        ['/tiktok/tai-chinh', 'Tài chính TikTok Shop'],
+        ['/shopee/tai-chinh', 'Tài chính Shopee'],
+      ],
+    },
     {
       id: 'organic',
       label: 'Organic',
       icon: 'organic',
       items: [
         ['/organic', 'So sánh kênh'],
-        ['', 'Nội dung theo kênh'],
-        ['/facebook/organic', 'Facebook Page'],
+        ['/facebook/organic', 'Facebook trang'],
         ['/youtube/organic', 'YouTube kênh'],
         ['/video-organic', 'TikTok video'],
         ['/shopee/live-video', 'Shopee Live & Video'],
-        ['', 'Đơn hàng & tài chính'],
-        ['/ban-hang', 'Kênh & bán hàng'],
-        ['/san-pham', 'Sản phẩm'],
-        ['/khach-hang', 'Khách hàng'],
-        ['/facebook/don-hang', 'Đơn Facebook'],
-        ['/youtube/don-hang', 'Đơn YouTube'],
-        ['/shopee/don-hang', 'Đơn Shopee'],
-        ['/shopee/tai-chinh', 'Tài chính Shopee'],
       ],
     },
     {
@@ -75,16 +88,22 @@ export default function Sidebar() {
       icon: 'paid',
       items: [
         ['/paid', 'So sánh kênh'],
-        ['', 'Quảng cáo theo kênh'],
-        ['/facebook/quang-cao', 'Facebook Ads'],
-        ['/youtube/quang-cao', 'YouTube Ads'],
-        ['/shopee/quang-cao', 'Shopee Ads'],
-        ['', 'TikTok Shop (GMV)'],
-        ['/tiktok/gmv-max', 'TikTok GMV Max'],
+        ['/facebook/quang-cao', 'Facebook quảng cáo'],
+        ['/youtube/quang-cao', 'YouTube quảng cáo'],
+        ['/tiktok/gmv-max', 'TikTok quảng cáo (GMV Max)'],
         ['/tiktok/live', 'TikTok LIVE'],
-        ['/tiktok/don-hang', 'Đơn TikTok Shop'],
-        ['/tiktok/tai-chinh', 'Tài chính TikTok Shop'],
-        ['', 'Phân tích Facebook & YouTube Ads'],
+        ['/shopee/quang-cao', 'Shopee quảng cáo'],
+      ],
+    },
+    {
+      id: 'detail',
+      label: 'Phân tích chi tiết',
+      icon: 'detail',
+      items: [
+        ['', 'Bản cũ · chỉ Facebook & YouTube Ads'],
+        ['/ban-hang', 'Kênh & bán hàng'],
+        ['/san-pham', 'Sản phẩm'],
+        ['/khach-hang', 'Khách hàng'],
         ['/theo-page', platformMeta.pageLabel],
         ['/theo-camp', 'Theo chiến dịch'],
         ['/theo-quang-cao', 'Theo quảng cáo'],
@@ -92,6 +111,29 @@ export default function Sidebar() {
       ],
     },
   ];
+
+  // Trang nào chưa có dữ liệu trong Sheet thì gắn nhãn "chưa nhập"
+  const SRC_OF: Record<string, string> = {
+    '/tiktok/don-hang': 'tt_orders', '/shopee/don-hang': 'sp_orders', '/facebook/don-hang': 'fb_orders', '/youtube/don-hang': 'yt_orders',
+    '/tiktok/tai-chinh': 'tt_finance', '/shopee/tai-chinh': 'sp_finance',
+    '/facebook/organic': 'fb_insights', '/youtube/organic': 'yt_insights', '/video-organic': 'tt_organic', '/shopee/live-video': 'sp_live',
+    '/facebook/quang-cao': 'fb_ads', '/youtube/quang-cao': 'yt_ads', '/tiktok/gmv-max': 'tt_gmv', '/tiktok/live': 'tt_live', '/shopee/quang-cao': 'sp_ads',
+  };
+  const [hasData, setHasData] = useState<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/sources')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive || !j?.sources) return;
+        const m: Record<string, boolean> = {};
+        for (const x of j.sources) m[x.key] = !!x.lastDate;
+        setHasData(m);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const isEmpty = (href: string) => !!hasData && SRC_OF[href] != null && hasData[SRC_OF[href]] === false;
 
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -113,7 +155,7 @@ export default function Sidebar() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [navOpen]);
-  const activeLabel = GROUPS.flatMap((g) => (g.href ? [[g.href, g.label] as [string, string]] : g.items || [])).find(([href]) => href && href === path)?.[1] || (path === '/poscake' ? 'Cài đặt' : '');
+  const activeLabel = GROUPS.flatMap((g) => (g.href ? [[g.href, g.label] as [string, string]] : g.items || [])).find(([href]) => href && href === path)?.[1] || (path === '/poscake' ? 'Nguồn dữ liệu' : '');
 
   return (
     <>
@@ -173,8 +215,9 @@ export default function Sidebar() {
                   {g.items.map(([href, label]) => !href ? (
                     <span key={label} className="sub-head">{label}</span>
                   ) : (
-                    <Link key={href} href={linkTo(href)} className={'sub-item' + (path === href ? ' on' : '')}>
-                      {label}
+                    <Link key={href} href={linkTo(href)} className={'sub-item' + (path === href ? ' on' : '') + (isEmpty(href) ? ' empty' : '')}>
+                      <span>{label}</span>
+                      {isEmpty(href) && <small className="nav-empty">chưa nhập</small>}
                     </Link>
                   ))}
                 </div>
@@ -187,7 +230,7 @@ export default function Sidebar() {
       <div className="side-bottom">
         <Link href={linkTo('/poscake')} className={'nav-item' + (path === '/poscake' ? ' on' : '')}>
           <i aria-hidden="true"><NavIcon name="settings" /></i>
-          <span>Cài đặt</span>
+          <span>Nguồn dữ liệu</span>
         </Link>
 
         <div className="side-foot">

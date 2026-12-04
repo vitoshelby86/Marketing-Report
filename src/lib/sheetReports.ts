@@ -535,8 +535,10 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
 /** Tình trạng đọc của mọi nguồn, dùng cho trang Nguồn dữ liệu. */
 export async function buildSourceStatus(refresh = false) {
   const ds = await loadDataset(null, null, null, refresh);
-  return Object.entries(PLATFORM_SOURCES).map(([key, s]) => ({
+  const last = await Promise.all(Object.keys(PLATFORM_SOURCES).map((key) => buildSourceReport({ src: key }).then((r: any) => (r && 'lastDate' in r ? r.lastDate : null)).catch(() => null)));
+  return Object.entries(PLATFORM_SOURCES).map(([key, s], i) => ({
     key,
+    lastDate: last[i] as string | null,
     platform: s.platform,
     tab: s.tab,
     sheetUrl: `https://docs.google.com/spreadsheets/d/${s.sheetId}/edit`,
