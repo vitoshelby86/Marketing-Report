@@ -2,7 +2,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Card, PageShell } from './kit';
-import { KpiCustomizer, readKpiCatalog, registerKpiCatalog, useKpiLayout, type KpiCatalog } from './KpiCustomize';
+import { KpiCustomizer, readKpiCatalog, registerKpiCatalog, useSettingsLayout, type KpiCatalog } from './KpiCustomize';
+import { AccountCard, PasswordCard } from './Accounts';
+import { useAuth } from '@/lib/authClient';
+import { ROLES, canSeePath, type Role } from '@/lib/roles';
+import { asSession } from '@/lib/authClient';
 
 // Ô chỉ số cố định của các trang tổng quan và trang video TikTok (giữ khớp với Channels.tsx, TikTokOrganic.tsx)
 const STATIC: Record<string, string[]> = {
@@ -63,7 +67,7 @@ const PAGES: { group: string; items: { key: string; title: string; href: string 
   },
 ];
 
-function Editor({ k, cat, title, href, onLoaded }: { k: string; cat: KpiCatalog; title: string; href: string; onLoaded: () => void }) {
+function Editor({ k, cat, title, href, onLoaded, editRole, note }: { k: string; cat: KpiCatalog; title: string; href: string; onLoaded: () => void; editRole: Role | null; note?: string }) {
   const entry = cat[k];
   const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
   useEffect(() => {
@@ -81,43 +85,88 @@ function Editor({ k, cat, title, href, onLoaded }: { k: string; cat: KpiCatalog;
       .catch(() => alive && setState(entry ? 'idle' : 'failed'));
     return () => { alive = false; };
   }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lay = useKpiLayout(k, entry?.labels || [], entry?.defaultOn || []);
+  const lay = useSettingsLayout(k, entry?.labels || [], entry?.defaultOn || [], editRole);
   if (!entry) {
     if (state === 'failed') return <p className="page-sub">Không tải được danh sách chỉ số. Kiểm tra tab dữ liệu của <Link href={href}>{title}</Link> trong Nguồn dữ liệu.</p>;
     return <p className="page-sub">Đang tải danh sách chỉ số…</p>;
   }
-  return <KpiCustomizer lay={lay} title={`Chỉ số hiển thị · ${title}`} />;
+  return <KpiCustomizer lay={lay} title={`Chỉ số hiển thị · ${title}`} note={note} />;
 }
 
 export function SettingsPage() {
+  const { enabled, user } = useAuth();
+  const session = asSession(user);
+  const ceo = enabled && user?.role === 'ceo';
+  const tp = enabled && user?.role === 'truong_phong';
   const [cat, setCat] = useState<KpiCatalog>({});
-  const [sel, setSel] = useState('ov_sales');
+  const [editRole, setEditRole] = useState<Role>('ceo');
   useEffect(() => setCat(readKpiCatalog()), []);
-  const page = PAGES.flatMap((g) => g.items).find((x) => x.key === sel)!;
+  // Trưởng phòng chỉ thấy trang của kênh được giao
+  const groups = PAGES.map((g) => ({ ...g, items: g.items.filter((x) => canSeePath(session, x.href)) })).filter((g) => g.items.length);
+  const all = groups.flatMap((g) => g.items);
+  const [sel, setSel] = useState('ov_sales');
+  const page = all.find((x) => x.key === sel) || all[0];
+  const sub = ceo
+    ? 'Chọn vai trò và trang, bật hoặc tắt chỉ số, kéo thả để đổi thứ tự. Lưu chung trên server, áp cho mọi tài khoản của vai trò đó.'
+    : tp
+      ? 'Trong bộ chỉ số CEO đã cấp cho vai trò Trưởng phòng, bạn có thể ẩn hoặc sắp xếp lại cho riêng mình (lưu trên trình duyệt này).'
+      : 'Chọn trang, bật hoặc tắt chỉ số và kéo thả để đổi thứ tự. Đang lưu trên trình duyệt này vì chưa bật đăng nhập.';
   return (
     <PageShell crumbs={['Cài đặt']} title="Cài đặt">
-      <Card title="Chỉ số hiển thị" sub="Chọn trang, bật hoặc tắt chỉ số và kéo thả để đổi thứ tự. Cài đặt đang lưu trên trình duyệt này; khi có tính năng thành viên và phân quyền sẽ chuyển sang lưu chung.">
-        <div className="set-grid">
-          <nav className="set-pages" aria-label="Chọn trang">
-            {PAGES.map((g) => (
-              <div key={g.group}>
-                <span className="sub-head-l">{g.group}</span>
-                {g.items.map((x) => (
-                  <button key={x.key} type="button" className={'set-page' + (sel === x.key ? ' on' : '')} aria-pressed={sel === x.key} onClick={() => setSel(x.key)}>
-                    {x.title}
-                  </button>
-                ))}
-              </div>
+      {ceo && <AccountCard />}
+      <Card title="Chỉ số hiển thị" sub={sub}>
+        {ceo && (
+          <div className="seg role-seg" role="group" aria-label="Chọn vai trò">
+            {ROLES.map((r) => (
+              <button key={r.id} type="button" className={editRole === r.id ? 'on' : ''} aria-pressed={editRole === r.id} onClick={() => setEditRole(r.id)}>
+                {r.label}
+              </button>
             ))}
-          </nav>
-          <div className="set-body">
-            <Editor key={sel} k={sel} cat={cat} title={page.title} href={page.href} onLoaded={() => setCat(readKpiCatalog())} />
           </div>
-        </div>
+        )}
+        {page ? (
+          <div className="set-grid">
+            <nav className="set-pages" aria-label="Chọn trang">
+              {groups.map((g) => (
+                <div key={g.group}>
+                  <span className="sub-head-l">{g.group}</span>
+                  {g.items.map((x) => (
+                    <button key={x.key} type="button" className={'set-page' + (page.key === x.key ? ' on' : '')} aria-pressed={page.key === x.key} onClick={() => setSel(x.key)}>
+                      {x.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </nav>
+            <div className="set-body">
+              <Editor
+                key={`${page.key}:${ceo ? editRole : ''}`}
+                k={page.key}
+                cat={cat}
+                title={ceo ? `${page.title} (${ROLES.find((r) => r.id === editRole)?.label})` : page.title}
+                href={page.href}
+                onLoaded={() => setCat(readKpiCatalog())}
+                editRole={ceo ? editRole : null}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="page-sub">Tài khoản chưa được giao kênh nào.</p>
+        )}
       </Card>
-      <Card title="Nguồn dữ liệu" sub="Tab Google Sheet của từng kênh, số dòng đọc được và lỗi nếu có">
-        <Link href="/poscake">Mở trang Nguồn dữ liệu →</Link>
-      </Card>
+      {enabled && user && <PasswordCard />}
+      {!enabled && (
+        <Card title="Tài khoản và phân quyền" sub="Chưa bật">
+          <p className="page-sub" style={{ margin: 0 }}>
+            Để bật đăng nhập theo vai trò, nối kho dữ liệu Upstash Redis vào project trên Vercel (Storage → Upstash Redis → Connect), rồi deploy lại. Lần mở app đầu tiên sau đó sẽ hiện trang tạo tài khoản CEO.
+          </p>
+        </Card>
+      )}
+      {!tp && (
+        <Card title="Nguồn dữ liệu" sub="Tab Google Sheet của từng kênh, số dòng đọc được và lỗi nếu có">
+          <Link href="/poscake">Mở trang Nguồn dữ liệu →</Link>
+        </Card>
+      )}
     </PageShell>
   );
 }

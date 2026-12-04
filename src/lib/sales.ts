@@ -2,7 +2,7 @@ import { buildSourceReport } from './sheetReports';
 import { buildTikTokOrders } from './tiktok';
 import { attachPrevDaily, comparePeriod } from './period';
 
-export interface SalesQuery { from?: string; to?: string; cmp?: string }
+export interface SalesQuery { from?: string; to?: string; cmp?: string; allowed?: string[] }
 
 export interface SalesRow {
   channel: string;
@@ -63,14 +63,16 @@ async function compute(q: SalesQuery) {
       source,
     };
   };
-  const rows: SalesRow[] = [
+  const ok = (ch: string) => !q.allowed || q.allowed.includes(ch.toLowerCase());
+  const rowsAll: SalesRow[] = [
     row('TikTok', { orders: ttValid + ttCancel, cancelled: ttCancel, revenue: ttRev, lastDate: (tt as any).lastDate || null }, '/tiktok/don-hang', 'TikTok_Orders: tổng tiền khách trả của đơn không hủy'),
     row('Shopee', s, '/shopee/don-hang', 'Shopee_Orders: tổng người mua thanh toán của đơn không hủy'),
     row('Facebook', f, '/facebook/don-hang', 'Organic_Orders: cột revenue của đơn không hủy'),
     row('YouTube', y, '/youtube/don-hang', 'YouTube_Orders: cột revenue của đơn không hủy'),
   ];
+  const rows = rowsAll.filter((r) => ok(r.channel));
 
-  // Theo ngày: số đơn không hủy và doanh thu (đơn không hủy) cộng các kênh
+  // Theo ngày: số đơn không hủy và doanh thu (đơn không hủy) cộng các kênh được xem
   const acc = new Map<string, { date: string; 'Số đơn': number; 'Doanh thu': number }>();
   // Khoá `…::Kênh` để giao diện cộng theo các kênh đang chọn
   const add = (date: string, orders: number, rev: number, ch: string) => {
@@ -82,12 +84,12 @@ async function compute(q: SalesQuery) {
     e[`Doanh thu::${ch}`] = (e[`Doanh thu::${ch}`] || 0) + (rev || 0);
     acc.set(date, e);
   };
-  for (const d of ttDaily) add(d.date, d.valid, d.amount, 'TikTok');
+  for (const d of ok('TikTok') ? ttDaily : []) add(d.date, d.valid, d.amount, 'TikTok');
   const dayRev = (d: any, key: string) => (d.validSums || d.sums)?.[key] || 0;
   const dayValid = (d: any) => Math.max(0, (d.cntOrders || 0) - (d.cntCancelled || 0));
-  for (const d of s.daily) add(d.date, dayValid(d), dayRev(d, 'tổng số tiền người mua thanh toán'), 'Shopee');
-  for (const d of f.daily) add(d.date, dayValid(d), dayRev(d, 'revenue'), 'Facebook');
-  for (const d of y.daily) add(d.date, dayValid(d), dayRev(d, 'revenue'), 'YouTube');
+  for (const d of ok('Shopee') ? s.daily : []) add(d.date, dayValid(d), dayRev(d, 'tổng số tiền người mua thanh toán'), 'Shopee');
+  for (const d of ok('Facebook') ? f.daily : []) add(d.date, dayValid(d), dayRev(d, 'revenue'), 'Facebook');
+  for (const d of ok('YouTube') ? y.daily : []) add(d.date, dayValid(d), dayRev(d, 'revenue'), 'YouTube');
   const daily = Array.from(acc.values()).sort((a, b) => a.date.localeCompare(b.date));
 
   return { rows, daily };
@@ -97,7 +99,7 @@ export async function buildSalesCompare(q: SalesQuery) {
   const cur = await compute(q);
   const pr = comparePeriod(q.from, q.to, q.cmp || 'prev');
   if (!pr) return { ...cur, prevRange: null };
-  const prev = await compute({ from: pr.from, to: pr.to });
+  const prev = await compute({ from: pr.from, to: pr.to, allowed: q.allowed });
   return {
     ...cur,
     rows: cur.rows.map((r) => ({ ...r, prev: prev.rows.find((p) => p.channel === r.channel) || null })),

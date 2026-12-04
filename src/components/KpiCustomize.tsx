@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useAuth } from '@/lib/authClient';
+import type { Role } from '@/lib/roles';
 
 /** Cài đặt chỉ số của một trang: thứ tự, chỉ số đang bật và các chỉ số đã từng thấy. Lưu theo trình duyệt. */
 export type KpiLayout = { order: string[]; on: string[]; known: string[] };
@@ -36,9 +38,9 @@ export function registerKpiCatalog(key: string, labels: string[], defaultOn: str
   }
 }
 
-function readLayout(key: string): KpiLayout | null {
+function readLocal(key: string): KpiLayout | null {
   try {
-    const raw = window.localStorage.getItem(storeKey(key));
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const j = JSON.parse(raw);
     return Array.isArray(j?.order) && Array.isArray(j?.on) && Array.isArray(j?.known) ? j : null;
@@ -47,41 +49,80 @@ function readLayout(key: string): KpiLayout | null {
   }
 }
 
-function writeLayout(key: string, v: KpiLayout | null) {
+function writeLocal(key: string, v: KpiLayout | null) {
   try {
-    if (v) window.localStorage.setItem(storeKey(key), JSON.stringify(v));
-    else window.localStorage.removeItem(storeKey(key));
+    if (v) window.localStorage.setItem(key, JSON.stringify(v));
+    else window.localStorage.removeItem(key);
   } catch {
     /* trình duyệt chặn lưu trữ: vẫn dùng được trong phiên */
   }
 }
 
-/**
- * Áp cài đặt lên danh sách chỉ số. `labels` là mọi chỉ số có thể hiện, `defaultOn` là các chỉ số hiện mặc định.
- * Chỉ số mới (chưa có trong cài đặt) giữ trạng thái mặc định và nằm cuối danh sách.
- */
-export function useKpiLayout(key: string | undefined, labels: string[], defaultOn: string[]) {
-  const [layout, setLayout] = useState<KpiLayout | null>(null);
+/** Cài đặt lưu trên trình duyệt (khi chưa bật đăng nhập, hoặc phần tuỳ chỉnh riêng của Trưởng phòng). */
+function useLocalLayout(storageKey: string | undefined): [KpiLayout | null, (v: KpiLayout | null) => void] {
+  const [v, setV] = useState<KpiLayout | null>(null);
   useEffect(() => {
-    if (key) setLayout(readLayout(key));
-  }, [key]);
+    setV(storageKey ? readLocal(storageKey) : null);
+  }, [storageKey]);
+  const set = (next: KpiLayout | null) => {
+    setV(next);
+    if (storageKey) writeLocal(storageKey, next);
+  };
+  return [v, set];
+}
 
-  const saved = key ? layout : null;
+/* Bộ chỉ số theo vai trò, lưu trên server. Giữ một bản trong bộ nhớ cho mỗi vai trò, dùng chung giữa các trang. */
+type RoleCache = { loaded: boolean; layouts: Record<string, KpiLayout> };
+const roleCache = new Map<string, RoleCache>();
+const roleListeners = new Set<() => void>();
+const notify = () => roleListeners.forEach((f) => f());
+
+function loadRole(role: string) {
+  if (roleCache.has(role)) return;
+  roleCache.set(role, { loaded: false, layouts: {} });
+  fetch(`/api/kpi-layouts?role=${role}`, { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((j) => roleCache.set(role, { loaded: true, layouts: j.layouts || {} }))
+    .catch(() => roleCache.set(role, { loaded: true, layouts: {} }))
+    .finally(notify);
+}
+
+export function useRoleLayouts(role: Role | null) {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((n) => n + 1);
+    roleListeners.add(f);
+    return () => {
+      roleListeners.delete(f);
+    };
+  }, []);
+  useEffect(() => {
+    if (role) loadRole(role);
+  }, [role]);
+  const c = (role && roleCache.get(role)) || { loaded: !role, layouts: {} };
+  const setLayout = (key: string, v: KpiLayout | null) => {
+    if (!role) return;
+    const cur = roleCache.get(role) || { loaded: true, layouts: {} };
+    const layouts = { ...cur.layouts };
+    if (v) layouts[key] = v;
+    else delete layouts[key];
+    roleCache.set(role, { loaded: true, layouts });
+    notify();
+    fetch('/api/kpi-layouts', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, key, layout: v }) }).catch(() => {});
+  };
+  return { ...c, setLayout };
+}
+
+/** Áp cài đặt lên danh sách chỉ số. Chỉ số mới (chưa có trong cài đặt) giữ trạng thái mặc định và nằm cuối danh sách. */
+export function computeLayout(saved: KpiLayout | null, labels: string[], defaultOn: string[]) {
   const order = saved ? [...saved.order.filter((l) => labels.includes(l)), ...labels.filter((l) => !saved.order.includes(l))] : labels;
   const isOn = (l: string) => (saved && saved.known.includes(l) ? saved.on.includes(l) : defaultOn.includes(l));
-  const visible = order.filter(isOn);
+  return { order, isOn, visible: order.filter(isOn) };
+}
 
-  const save = (next: { order: string[]; on: string[] }) => {
-    if (!key) return;
-    const v = { ...next, known: Array.from(new Set([...(saved?.known || []), ...labels])) };
-    setLayout(v);
-    writeLayout(key, v);
-  };
-  const reset = () => {
-    if (!key) return;
-    setLayout(null);
-    writeLayout(key, null);
-  };
+function useLayoutEditor(saved: KpiLayout | null, setSaved: (v: KpiLayout | null) => void, labels: string[], defaultOn: string[]) {
+  const { order, isOn, visible } = computeLayout(saved, labels, defaultOn);
+  const save = (next: { order: string[]; on: string[] }) => setSaved({ ...next, known: Array.from(new Set([...(saved?.known || []), ...labels])) });
   return {
     order,
     visible,
@@ -89,8 +130,43 @@ export function useKpiLayout(key: string | undefined, labels: string[], defaultO
     customized: !!saved,
     toggle: (l: string) => save({ order, on: isOn(l) ? visible.filter((x) => x !== l) : order.filter((x) => x === l || isOn(x)) }),
     move: (from: number, to: number) => save({ order: arrayMove(order, from, to), on: visible }),
-    reset,
+    reset: () => setSaved(null),
   };
+}
+export type LayoutApi = ReturnType<typeof useLayoutEditor>;
+
+/**
+ * Chỉ số hiển thị trên trang. `labels` là mọi chỉ số có thể hiện, `defaultOn` là các chỉ số hiện mặc định.
+ * - Chưa bật đăng nhập: cài đặt trên trình duyệt như trước.
+ * - CEO: theo bộ chỉ số của vai trò CEO (chỉnh trong Cài đặt).
+ * - Trưởng phòng: theo bộ chỉ số của vai trò, cộng phần ẩn/sắp xếp riêng trên trình duyệt.
+ */
+export function useKpiLayout(key: string | undefined, labels: string[], defaultOn: string[]) {
+  const { enabled, user } = useAuth();
+  const role = enabled && user ? user.role : null;
+  const roleL = useRoleLayouts(key ? role : null);
+  const base = computeLayout(role && key ? roleL.layouts[key] || null : null, labels, defaultOn);
+  const tp = role === 'truong_phong';
+  const localKey = !key ? undefined : !enabled ? storeKey(key) : tp && user ? `${storeKey(key)}:${user.username}` : undefined;
+  const [local, setLocal] = useLocalLayout(localKey);
+  const saved = !enabled || tp ? local : key ? roleL.layouts[key] || null : null;
+  const setter = !enabled || tp ? setLocal : (v: KpiLayout | null) => key && roleL.setLayout(key, v);
+  return useLayoutEditor(saved, setter, tp ? base.visible : labels, tp ? base.visible : defaultOn);
+}
+
+/**
+ * Bộ chỉnh trong trang Cài đặt. CEO chỉnh bộ chỉ số của vai trò `editRole` (lưu server);
+ * Trưởng phòng chỉnh phần riêng trong phạm vi vai trò được cấp; chưa bật đăng nhập thì lưu trên trình duyệt.
+ */
+export function useSettingsLayout(key: string, labels: string[], defaultOn: string[], editRole: Role | null) {
+  const { enabled, user } = useAuth();
+  const ceo = enabled && user?.role === 'ceo';
+  const tp = enabled && user?.role === 'truong_phong';
+  const roleL = useRoleLayouts(ceo ? editRole : tp ? 'truong_phong' : null);
+  const base = computeLayout(tp ? roleL.layouts[key] || null : null, labels, defaultOn);
+  const [local, setLocal] = useLocalLayout(!enabled ? storeKey(key) : tp && user ? `${storeKey(key)}:${user.username}` : undefined);
+  if (ceo) return useLayoutEditor(roleL.layouts[key] || null, (v) => roleL.setLayout(key, v), labels, defaultOn); // eslint-disable-line react-hooks/rules-of-hooks
+  return useLayoutEditor(local, setLocal, tp ? base.visible : labels, tp ? base.visible : defaultOn); // eslint-disable-line react-hooks/rules-of-hooks
 }
 
 function Row({ id, index, total, on, onToggle, onMove }: { id: string; index: number; total: number; on: boolean; onToggle: () => void; onMove: (to: number) => void }) {
@@ -112,7 +188,7 @@ function Row({ id, index, total, on, onToggle, onMove }: { id: string; index: nu
   );
 }
 
-export function KpiCustomizer({ lay, title = 'Tuỳ chỉnh chỉ số', onClose }: { lay: ReturnType<typeof useKpiLayout>; title?: string; onClose?: () => void }) {
+export function KpiCustomizer({ lay, title = 'Tuỳ chỉnh chỉ số', onClose, note }: { lay: LayoutApi; title?: string; onClose?: () => void; note?: string }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -126,7 +202,7 @@ export function KpiCustomizer({ lay, title = 'Tuỳ chỉnh chỉ số', onClose
       <div className="kc-head">
         <div>
           <b>{title}</b>
-          <span>Đang hiện {lay.visible.length}/{lay.order.length} chỉ số. Ô đứng đầu là ô lớn trên trang.</span>
+          <span>Đang hiện {lay.visible.length}/{lay.order.length} chỉ số. Ô đứng đầu là ô lớn trên trang.{note ? ` ${note}` : ''}</span>
         </div>
         <div className="kc-actions">
           <button type="button" className="kc-link" onClick={lay.reset} disabled={!lay.customized}>Khôi phục mặc định</button>

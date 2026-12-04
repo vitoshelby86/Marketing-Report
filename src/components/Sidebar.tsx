@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useReportContext } from '@/lib/context';
+import { asSession, logout, useAuth } from '@/lib/authClient';
+import { canSeePath, roleLabel } from '@/lib/roles';
 
 function NavIcon({ name }: { name: string }) {
   const p = {
@@ -43,6 +45,8 @@ export default function Sidebar() {
   const path = usePathname();
   const sp = useSearchParams();
   const { company, channelLabel, dateSpan, rowStats } = useReportContext();
+  const { user } = useAuth();
+  const session = asSession(user);
 
   const preserved = ['company', 'platform', 'ch', 'r', 'f', 't', 'cmp']
     .filter((k) => sp.get(k))
@@ -80,6 +84,10 @@ export default function Sidebar() {
       ],
     },
   ];
+
+  // Ẩn trang tài khoản không được xem; nhóm không còn trang nào thì ẩn luôn
+  const NAV = GROUPS.map((g) => (g.items ? { ...g, items: g.items.filter(([href]) => !href || canSeePath(session, href)) } : g))
+    .filter((g) => (g.href ? canSeePath(session, g.href) : (g.items || []).some(([href]) => href)));
 
   // Trang nào chưa có dữ liệu trong Sheet thì gắn nhãn "chưa nhập"
   const SRC_OF: Record<string, string> = {
@@ -150,7 +158,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="side-nav" aria-label="Điều hướng báo cáo">
-        {GROUPS.map((g) => {
+        {NAV.map((g) => {
           if (g.href) {
             return (
               <Link key={g.id} href={linkTo(g.href)} className={'nav-item' + (path === g.href ? ' on' : '')}>
@@ -197,6 +205,16 @@ export default function Sidebar() {
           <i aria-hidden="true"><NavIcon name="settings" /></i>
           <span>Cài đặt</span>
         </Link>
+
+        {user && (
+          <div className="side-user">
+            <div>
+              <b>{user.name}</b>
+              <span>{roleLabel(user.role)}</span>
+            </div>
+            <button type="button" onClick={logout}>Đăng xuất</button>
+          </div>
+        )}
 
         <div className="side-foot">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

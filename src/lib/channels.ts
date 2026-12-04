@@ -8,7 +8,7 @@ import { Metric, buildTikTokGmv, buildTikTokOrders } from './tiktok';
  * Mọi số lấy thẳng từ tab của từng Sheet; chỉ số kênh không có cột tương ứng trả về null (hiện "—"), không ước lượng.
  */
 
-export interface ChannelQuery { from?: string; to?: string; refresh?: boolean; channel?: string; cmp?: string }
+export interface ChannelQuery { from?: string; to?: string; refresh?: boolean; channel?: string; cmp?: string; /** Kênh tài khoản được xem (facebook, youtube…); bỏ trống là tất cả. */ allowed?: string[] }
 
 export interface OrganicRow {
   channel: string;
@@ -82,7 +82,7 @@ async function collect(q: ChannelQuery) {
 
 async function compute(q: ChannelQuery) {
   const c = await collect(q);
-  const on = (ch: string) => !q.channel || q.channel === 'all' || q.channel === ch.toLowerCase();
+  const on = (ch: string) => (!q.allowed || q.allowed.includes(ch.toLowerCase())) && (!q.channel || q.channel === 'all' || q.channel === ch.toLowerCase());
   const { T, D } = c;
   const fbI = T(c.fbIns), fbO = T(c.fbOrd), ytI = T(c.ytIns), ytO = T(c.ytOrd), spL = T(c.spLive);
   const fbA = T(c.fbAds), ytA = T(c.ytAds), spA = T(c.spAds);
