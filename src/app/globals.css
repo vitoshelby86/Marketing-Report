@@ -411,6 +411,15 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
 .cmp-txt { font-size: 12px; }
 
 @media (max-width: 1100px) { .grid3 { grid-template-columns: repeat(2, 1fr); } }
+/* Tổng quan: phần Organic và Paid Media tách riêng */
+.ov-section { margin: 22px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ov-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.ov-head h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 17px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.02em; }
+.ov-head a { font-size: 12.5px; font-weight: 600; }
+.ov-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ov-dot.organic { background: #0e7a48; }
+.ov-dot.paid { background: #d97706; }
+
 /* Thanh trên cùng và ngăn kéo menu cho mobile (ẩn trên desktop) */
 .mbar, .side-close { display: none; }
 @media (max-width: 860px) {

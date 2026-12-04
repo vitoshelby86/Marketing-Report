@@ -198,6 +198,8 @@ async function compute(q: ChannelQuery) {
     organicOrders: sum(organic, 'orders'),
     organicViews: sum(organic, 'views'),
     organicEngagement: sum(organic, 'engagement'),
+    organicFollowers: sum(organic, 'followers'),
+    paidClicks: sum(paid, 'clicks'),
     paidSpend: sum(paid, 'spend'),
     paidRevenue: sum(paid, 'revenue'),
     paidConversions: sum(paid, 'conversions'),

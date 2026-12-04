@@ -77,34 +77,21 @@ export function ChannelOverviewPage() {
   const t = data?.totals;
   const pt = data?.prevTotals;
   const k = (label: string, icon: string, cur: number, value: string, prev: number | null | undefined, extra: any = {}) => ({ label, icon, value, cur, prev: prev ?? null, lowerBetter: lowerBetter(label), ...extra });
-  const roas = (x: any) => (x?.paidSpend ? x.paidRevenue / x.paidSpend : null);
+  const roi = (x: any) => (x?.paidSpend ? x.paidRevenue / x.paidSpend : null);
+  const cpa = (x: any) => (x?.paidConversions ? x.paidSpend / x.paidConversions : null);
+  const ctr = (x: any) => (x?.paidImpressions ? (x.paidClicks / x.paidImpressions) * 100 : null);
+  const er = (x: any) => (x?.organicViews ? (x.organicEngagement / x.organicViews) * 100 : null);
   const share = (x: any) => (x && x.organicRevenue + x.paidRevenue ? (x.organicRevenue / (x.organicRevenue + x.paidRevenue)) * 100 : null);
-  const merged = (data?.organic || []).map((o: any) => {
-    const p = data.paid.find((x: any) => x.channel === o.channel) || {};
-    const op = o.prev, pp = p.prev;
-    return { prev: op || pp ? { organicViews: op?.views, organicRevenue: op?.revenue, organicOrders: op?.orders, paidSpend: pp?.spend, paidRevenue: pp?.revenue, paidConv: pp?.conversions, roas: pp?.roas } : null, channel: o.channel, href: o.href, organicViews: o.views, organicRevenue: o.revenue, organicOrders: o.orders, paidSpend: p.spend, paidRevenue: p.revenue, paidConv: p.conversions, roas: p.roas, organicShare: (o.revenue || 0) + (p.revenue || 0) ? ((o.revenue || 0) / ((o.revenue || 0) + (p.revenue || 0))) * 100 : null };
-  });
+  const money = (v: number) => `${int(v)}₫`;
+  const daily = data?.daily || [];
   return (
-    <PageShell crumbs={['Tổng quan']} title={`Tổng quan Organic và Paid Media · ${channelLabel}`} f={f} channels>
+    <PageShell crumbs={['Tổng quan']} title={`Tổng quan · ${channelLabel}`} f={f} channels>
       <State loading={loading} error={error} />
       {t && (
         <>
-          <Insight>
-            So sánh doanh thu và hiệu quả giữa nội dung tự nhiên (Organic) và quảng cáo (Paid Media) trên Facebook, YouTube, TikTok và Shopee. Số liệu đọc trực tiếp từ Sheet của từng kênh.
-          </Insight>
           <PrevNote range={data.prevRange} />
-          <KpiGrid
-            items={[
-              k('Doanh thu Organic', '₫', t.organicRevenue, vnd(t.organicRevenue), pt?.organicRevenue, { sub: `${int(t.organicOrders)} đơn`, hero: true }),
-              k('Doanh thu từ quảng cáo', '₫', t.paidRevenue, vnd(t.paidRevenue), pt?.paidRevenue, { sub: `${int(t.paidConversions)} chuyển đổi / đơn` }),
-              k('Chi phí quảng cáo', '₫', t.paidSpend, vnd(t.paidSpend), pt?.paidSpend),
-              k('ROI quảng cáo', '×', roas(t) ?? 0, roas(t) == null ? '0' : dec(roas(t)!, 2), roas(pt), { sub: 'Doanh thu quảng cáo / chi phí' }),
-              k('Tỉ trọng doanh thu Organic', '%', share(t) ?? 0, pct(share(t) ?? 0, 1), share(pt), { sub: 'Organic / (Organic + quảng cáo)' }),
-              k('Lượt xem Organic', '#', t.organicViews, int(t.organicViews), pt?.organicViews, { sub: `${int(t.organicEngagement)} tương tác` }),
-              k('Hiển thị quảng cáo', '#', t.paidImpressions, int(t.paidImpressions), pt?.paidImpressions),
-              k('Doanh thu đơn sàn (mọi nguồn)', '₫', t.shopRevenue, vnd(t.shopRevenue), pt?.shopRevenue, { sub: 'TikTok + Shopee, để đối chiếu' }),
-            ]}
-          />
+
+          {/* ---- Tóm tắt: Organic đặt cạnh Paid Media ---- */}
           <div className="grid2">
             <Card title="So sánh Organic và Paid Media" sub={pt ? 'Kèm % thay đổi so với kỳ trước' : 'Cộng các kênh đang chọn'}>
               <DataTable
@@ -113,8 +100,7 @@ export function ChannelOverviewPage() {
                   { metric: 'Doanh thu', organic: t.organicRevenue, paid: t.paidRevenue, f: vnd, prev: pt && { organic: pt.organicRevenue, paid: pt.paidRevenue } },
                   { metric: 'Đơn / chuyển đổi', organic: t.organicOrders, paid: t.paidConversions, f: num, prev: pt && { organic: pt.organicOrders, paid: pt.paidConversions } },
                   { metric: 'Lượt xem / hiển thị', organic: t.organicViews, paid: t.paidImpressions, f: num, prev: pt && { organic: pt.organicViews, paid: pt.paidImpressions } },
-                  { metric: 'Doanh thu / đơn', organic: t.organicOrders ? t.organicRevenue / t.organicOrders : 0, paid: t.paidConversions ? t.paidRevenue / t.paidConversions : 0, f: vnd, prev: pt && { organic: pt.organicOrders ? pt.organicRevenue / pt.organicOrders : 0, paid: pt.paidConversions ? pt.paidRevenue / pt.paidConversions : 0 } },
-                  { metric: 'Doanh thu / 1.000 lượt tiếp cận', organic: t.organicViews ? (t.organicRevenue / t.organicViews) * 1000 : 0, paid: t.paidImpressions ? (t.paidRevenue / t.paidImpressions) * 1000 : 0, f: vnd },
+                  { metric: 'Doanh thu / đơn', organic: t.organicOrders ? t.organicRevenue / t.organicOrders : 0, paid: t.paidConversions ? t.paidRevenue / t.paidConversions : 0, f: vnd },
                   { metric: 'Chi phí', organic: null, paid: t.paidSpend, f: vnd, prev: pt && { organic: null, paid: pt.paidSpend } },
                   { metric: 'Tỉ trọng doanh thu', organic: share(t) ?? 0, paid: share(t) == null ? 0 : 100 - share(t)!, f: rate },
                 ]}
@@ -123,41 +109,103 @@ export function ChannelOverviewPage() {
                   { key: 'paid', label: 'Paid Media', fmt: (v: number | null, r: any) => withDelta(r.f, 'paid', r.metric)(v, r) },
                 ]}
               />
-              <p className="page-sub" style={{ margin: '8px 0 0' }}>Organic không có cột chi phí trong Sheet nên để "—". Lượt tiếp cận Paid chưa gồm TikTok GMV Max (tab không có cột hiển thị).</p>
             </Card>
-            <Card title="Cơ cấu doanh thu Organic và Paid Media">
-              <Donut data={[{ name: 'Organic', value: t.organicRevenue }, { name: 'Paid Media', value: t.paidRevenue }]} nameKey="name" valueKey="value" fmt={(v) => `${int(v)}₫`} center="doanh thu" />
-            </Card>
-          </div>
-          {data.daily.length > 1 && (
-            <Card title="Diễn biến theo ngày" sub="Doanh thu Organic, doanh thu và chi phí quảng cáo">
-              <TimeLines data={data.daily} keys={['Doanh thu organic', 'Doanh thu quảng cáo', 'Chi phí quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
-            </Card>
-          )}
-          <div className="grid2">
-            <Card title="Doanh thu Organic và quảng cáo theo kênh">
-              <Bars data={merged} x="channel" fmt={(v) => `${int(v)}₫`} bars={[{ key: 'organicRevenue', name: 'Organic', color: '#0e7a48' }, { key: 'paidRevenue', name: 'Quảng cáo', color: '#6ee7b7' }]} />
-            </Card>
-            <Card title="Chi phí quảng cáo theo kênh">
-              {hasAny(data.paid, ['spend']) ? <Donut data={data.paid.filter((p: any) => p.spend)} nameKey="channel" valueKey="spend" fmt={(v) => `${int(v)}₫`} center="chi phí" /> : <p className="page-sub">Chưa có chi phí quảng cáo trong kỳ.</p>}
+            <Card title="Cơ cấu doanh thu" sub="Organic so với Paid Media">
+              <Donut data={[{ name: 'Organic', value: t.organicRevenue }, { name: 'Paid Media', value: t.paidRevenue }]} nameKey="name" valueKey="value" fmt={money} center="doanh thu" />
             </Card>
           </div>
-          <Card title="Organic và Paid Media theo kênh">
-            <DataTable
-              first={channelCol}
-              rows={merged}
-              cols={[
-                col('organicViews', 'Lượt xem Organic', num, { group: 'Organic' }),
-                col('organicOrders', 'Đơn Organic', num, { group: 'Organic' }),
-                col('organicRevenue', 'Doanh thu Organic', vnd, { group: 'Organic', best: 'max' }),
-                col('paidSpend', 'Chi phí', vnd, { group: 'Paid Media' }),
-                col('paidConv', 'Chuyển đổi', num, { group: 'Paid Media' }),
-                col('paidRevenue', 'Doanh thu', vnd, { group: 'Paid Media', best: 'max' }),
-                col('roas', 'ROI', times, { group: 'Paid Media', best: 'max' }),
-                { key: 'organicShare', label: 'Tỉ trọng Organic', fmt: rate },
+
+          {/* ---- Organic ---- */}
+          <section className="ov-section" aria-labelledby="ov-organic">
+            <div className="ov-head">
+              <h2 id="ov-organic"><span className="ov-dot organic" aria-hidden="true" />Organic</h2>
+              <Link href="/organic">So sánh kênh Organic →</Link>
+            </div>
+            <KpiGrid
+              items={[
+                k('Doanh thu Organic', '₫', t.organicRevenue, vnd(t.organicRevenue), pt?.organicRevenue, { hero: true }),
+                k('Đơn Organic', '#', t.organicOrders, int(t.organicOrders), pt?.organicOrders),
+                k('Lượt xem', '↗', t.organicViews, int(t.organicViews), pt?.organicViews),
+                k('Tương tác', '☺', t.organicEngagement, int(t.organicEngagement), pt?.organicEngagement),
+                k('Tỉ lệ tương tác', '%', er(t) ?? 0, pct(er(t) ?? 0, 2), er(pt), { sub: 'Tương tác / lượt xem' }),
+                k('Theo dõi mới', '☺', t.organicFollowers, int(t.organicFollowers), pt?.organicFollowers),
               ]}
             />
-          </Card>
+            <div className="grid2">
+              <Card title="Doanh thu Organic theo kênh">
+                <Bars data={data.organic} x="channel" fmt={money} bars={[{ key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
+              </Card>
+              <Card title="Lượt xem và tương tác theo kênh">
+                <Bars data={data.organic} x="channel" fmt={int} bars={[{ key: 'views', name: 'Lượt xem', color: '#10b981' }, { key: 'engagement', name: 'Tương tác', color: '#0284c7' }]} />
+              </Card>
+            </div>
+            {daily.length > 1 && (
+              <Card title="Doanh thu Organic theo ngày" sub="Video TikTok không có số theo ngày nên không nằm trong biểu đồ này">
+                <TimeLines data={daily} keys={['Doanh thu organic']} prefix="" fmt={money} />
+              </Card>
+            )}
+            <Card title="Organic theo kênh">
+              <DataTable
+                first={channelCol}
+                rows={data.organic}
+                cols={[
+                  col('views', 'Lượt xem', num, { best: 'max' }),
+                  col('engagement', 'Tương tác', num, { best: 'max' }),
+                  col('engagementRate', 'Tỉ lệ tương tác', rate, { best: 'max' }),
+                  col('followers', 'Theo dõi mới', num, { best: 'max' }),
+                  col('orders', 'Đơn', num, { best: 'max' }),
+                  col('revenue', 'Doanh thu', vnd, { best: 'max' }),
+                ]}
+              />
+            </Card>
+          </section>
+
+          {/* ---- Paid Media ---- */}
+          <section className="ov-section" aria-labelledby="ov-paid">
+            <div className="ov-head">
+              <h2 id="ov-paid"><span className="ov-dot paid" aria-hidden="true" />Paid Media</h2>
+              <Link href="/paid">So sánh kênh Paid Media →</Link>
+            </div>
+            <KpiGrid
+              items={[
+                k('Chi phí quảng cáo', '₫', t.paidSpend, vnd(t.paidSpend), pt?.paidSpend, { hero: true }),
+                k('Doanh thu từ quảng cáo', '₫', t.paidRevenue, vnd(t.paidRevenue), pt?.paidRevenue),
+                k('ROI', '×', roi(t) ?? 0, dec(roi(t) ?? 0, 2), roi(pt), { sub: 'Doanh thu / chi phí' }),
+                k('Chuyển đổi / đơn', '#', t.paidConversions, int(t.paidConversions), pt?.paidConversions),
+                k('Chi phí / chuyển đổi', '₫', cpa(t) ?? 0, vnd(cpa(t) ?? 0), cpa(pt)),
+                k('Hiển thị', '#', t.paidImpressions, int(t.paidImpressions), pt?.paidImpressions, { sub: ctr(t) != null ? `CTR ${pct(ctr(t)!, 2)}` : 'TikTok GMV Max không có cột hiển thị' }),
+              ]}
+            />
+            <div className="grid2">
+              <Card title="Chi phí và doanh thu theo kênh">
+                <Bars data={data.paid} x="channel" fmt={money} bars={[{ key: 'spend', name: 'Chi phí', color: '#d97706' }, { key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
+              </Card>
+              <Card title="Tỉ trọng chi phí theo kênh">
+                {hasAny(data.paid, ['spend']) ? <Donut data={data.paid.filter((p: any) => p.spend)} nameKey="channel" valueKey="spend" fmt={money} center="chi phí" /> : <p className="page-sub">Chưa có chi phí quảng cáo trong kỳ.</p>}
+              </Card>
+            </div>
+            {daily.length > 1 && (
+              <Card title="Chi phí và doanh thu quảng cáo theo ngày">
+                <TimeLines data={daily} keys={['Chi phí quảng cáo', 'Doanh thu quảng cáo']} prefix="" fmt={money} />
+              </Card>
+            )}
+            <Card title="Paid Media theo kênh">
+              <DataTable
+                first={channelCol}
+                rows={data.paid}
+                cols={[
+                  col('spend', 'Chi phí', vnd),
+                  col('impressions', 'Hiển thị', num),
+                  col('clicks', 'Lượt nhấp', num),
+                  col('conversions', 'Chuyển đổi / đơn', num, { best: 'max' }),
+                  col('cpa', 'Chi phí / chuyển đổi', vnd, { best: 'min' }),
+                  col('revenue', 'Doanh thu', vnd, { best: 'max' }),
+                  col('roas', 'ROI', times, { best: 'max' }),
+                ]}
+              />
+            </Card>
+          </section>
+
           <Card title="Đối chiếu doanh thu đơn của sàn" sub="Gồm cả đơn từ quảng cáo và tự nhiên, sàn không tách nguồn">
             <DataTable
               first={{ key: 'channel', label: 'Sàn' }}
