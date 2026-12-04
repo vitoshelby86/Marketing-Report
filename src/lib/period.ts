@@ -49,3 +49,20 @@ export function missingDays(dates: Iterable<string>, from: string, to: string): 
   }
   return out;
 }
+
+/** Gắn số kỳ trước vào từng ngày của kỳ này theo cùng vị trí ngày (ngày thứ n của kỳ trước), khoá `prev::…`. Ngày không có số thì để trống. */
+export function attachPrevDaily<T extends { date: string }>(daily: T[], prevDaily: { date: string }[], from: string | undefined, prevFrom: string): T[] {
+  if (!from) return daily;
+  const dayMs = 86400000;
+  const base = Date.parse(from + 'T00:00:00Z');
+  const pBase = Date.parse(prevFrom + 'T00:00:00Z');
+  const pm = new Map(prevDaily.map((d) => [d.date, d as Record<string, any>]));
+  return daily.map((d) => {
+    const off = Math.round((Date.parse(d.date + 'T00:00:00Z') - base) / dayMs);
+    const pd = pm.get(new Date(pBase + off * dayMs).toISOString().slice(0, 10));
+    if (!pd) return d;
+    const extra: Record<string, number> = {};
+    for (const [k, v] of Object.entries(pd)) if (k !== 'date' && typeof v === 'number') extra[`prev::${k}`] = v;
+    return { ...d, ...extra };
+  });
+}

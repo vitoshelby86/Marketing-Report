@@ -1,9 +1,10 @@
 'use client';
 import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, useFetch, useFilters } from './kit';
-import { dec, int, pct } from './format';
+import { dec, deltaPct, int, pct } from './format';
+import { deltaClass, lowerBetter } from '@/lib/metrics';
 
 type Fmt = 'vnd' | 'usd' | 'int' | 'pct' | 'dec' | 'sec' | 'hours';
-type Metric = { label: string; value: number; fmt: Fmt; sub?: string };
+type Metric = { label: string; value: number; fmt: Fmt; sub?: string; prev?: number | null };
 type Group = { title: string; items: Metric[] };
 
 export function fmtMetric(v: number, fmt: Fmt): string {
@@ -21,8 +22,14 @@ export function fmtMetric(v: number, fmt: Fmt): string {
 const ICON: Record<Fmt, string> = { vnd: '₫', usd: '₫', int: '#', pct: '%', dec: '×', sec: '◔', hours: '◔' };
 
 function Kpis({ items, groups, k }: { items: Metric[]; groups?: Group[]; k: string }) {
-  const toDef = (m: Metric, i = -1) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.sub, hero: i === 0 });
+  const toDef = (m: Metric, i = -1) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.sub, hero: i === 0, cur: m.value, prev: m.prev ?? null, prevValue: m.prev != null ? fmtMetric(m.prev, m.fmt) : undefined, lowerBetter: lowerBetter(m.label) });
   return <KpiGrid customKey={k} items={items.map(toDef)} extra={(groups || []).flatMap((g) => g.items).map((m) => toDef(m))} />;
+}
+
+function GroupDelta({ m }: { m: Metric }) {
+  const d = m.prev == null ? null : deltaPct(m.value, m.prev);
+  if (d == null) return null;
+  return <small className={'delta ' + deltaClass(m.label, d)} style={{ marginLeft: 6 }}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))}</small>;
 }
 
 function Groups({ groups }: { groups: Group[] }) {
@@ -35,7 +42,7 @@ function Groups({ groups }: { groups: Group[] }) {
             {g.items.map((m) => (
               <li key={m.label}>
                 <b>{m.label}</b>
-                <span title={m.sub || undefined}>{fmtMetric(m.value, m.fmt)}{m.sub ? ` · ${m.sub}` : ''}</span>
+                <span title={m.sub || undefined}>{fmtMetric(m.value, m.fmt)}{m.sub ? ` · ${m.sub}` : ''}<GroupDelta m={m} /></span>
               </li>
             ))}
           </ul>
@@ -73,7 +80,8 @@ function Breakdown({ title, sub, rows, label, money = true }: { title: string; s
 
 function useTikTok(view: string) {
   const f = useFilters();
-  const res = useFetch<any>(`/api/report/tiktok?view=${view}&from=${f.from}&to=${f.to}`);
+  const all = f.range === 'all';
+  const res = useFetch<any>(`/api/report/tiktok?view=${view}&from=${all ? '' : f.from}&to=${all ? '' : f.to}&cmp=${f.cmp || 'prev'}`);
   return { f, ...res };
 }
 
@@ -83,7 +91,7 @@ export function TikTokGmvPage() {
   const { f, data, loading, error } = useTikTok('gmv');
   const money = (v: number) => (data?.currency === 'USD' ? `$${dec(v, 2)}` : int(v));
   return (
-    <PageShell crumbs={['Paid Media', 'TikTok quảng cáo (GMV Max)']} title="Quảng cáo GMV Max" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'TikTok quảng cáo (GMV Max)']} title="Quảng cáo GMV Max" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -131,7 +139,7 @@ export function TikTokGmvPage() {
 export function TikTokLivePage() {
   const { f, data, loading, error } = useTikTok('live');
   return (
-    <PageShell crumbs={['Paid Media', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f} compare={false}>
+    <PageShell crumbs={['Paid Media', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -179,7 +187,7 @@ export function TikTokOrdersPage() {
   const { f, data, loading, error } = useTikTok('orders');
   const b = data?.breakdowns;
   return (
-    <PageShell crumbs={['Bán hàng', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Bán hàng', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>
@@ -241,7 +249,7 @@ export function TikTokFinancePage() {
   const { f, data, loading, error } = useTikTok('finance');
   const r = data?.reconcile;
   return (
-    <PageShell crumbs={['Bán hàng', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f} compare={false}>
+    <PageShell crumbs={['Bán hàng', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
         <>

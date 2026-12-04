@@ -1,6 +1,6 @@
 'use client';
 import { Card, DataTable, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
-import { deltaPct, int, pct } from './format';
+import { deltaPct, pct } from './format';
 import { fmtMetric } from './TikTokShop';
 
 type Fmt = 'vnd' | 'int' | 'pct' | 'dec' | 'sec' | 'hours';
@@ -39,7 +39,7 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
         <>
           <p className="page-sub" style={{ margin: '0 0 14px' }}>
             Nguồn: tab <b>{meta.tab}</b> ·{' '}
-            <a href={meta.sheetUrl} target="_blank" rel="noreferrer">mở Google Sheet</a> · {int(data.rows)}/{int(data.totalRows)} dòng trong kỳ
+            <a href={meta.sheetUrl} target="_blank" rel="noreferrer">mở Google Sheet</a>
           </p>
           {data.warnings?.map((w: string) => (
             <div key={w} className="state warn" style={{ marginBottom: 12 }}>{w}</div>
@@ -83,7 +83,7 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
                     search={dm.rows.length > 10}
                     first={{ key: 'label', label: dm.label }}
                     rows={dm.rows}
-                    cols={[{ key: 'rows', label: 'Số dòng', fmt: (v: number) => int(v) }, ...tcols]}
+                    cols={tcols}
                   />
                 </Card>
               ))}
@@ -92,7 +92,7 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
                   <DataTable
                     first={{ key: 'date', label: 'Ngày' }}
                     rows={[...data.daily].reverse()}
-                    cols={[{ key: 'rows', label: 'Số dòng', fmt: (v: number) => int(v) }, ...tcols]}
+                    cols={tcols}
                   />
                 </Card>
               )}

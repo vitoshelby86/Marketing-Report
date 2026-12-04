@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { CHANNELS } from '@/lib/platformConfig';
-import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
+import { Card, DataTable, Donut, KpiGrid, PREV_SUFFIX, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
 import { dec, deltaPct, int, pct } from './format';
 import { useReportContext } from '@/lib/context';
 import { deltaClass, lowerBetter } from '@/lib/metrics';
@@ -51,9 +51,11 @@ function Notes({ list, keep }: { list?: string[]; keep?: (n: string) => boolean 
 
 const isFxNote = (n: string) => n.includes('quy đổi');
 
+/** Cột dữ liệu dùng cho từng kênh: thu gọn mặc định, dành cho người nhập liệu kiểm tra. */
 function Sources({ rows }: { rows: { channel: string; source: string }[] }) {
   return (
-    <Card title="Cột dữ liệu dùng cho từng kênh">
+    <details className="card src-details">
+      <summary>Nguồn dữ liệu từng kênh</summary>
       <ul className="kv">
         {rows.map((r) => (
           <li key={r.channel}>
@@ -62,8 +64,41 @@ function Sources({ rows }: { rows: { channel: string; source: string }[] }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </details>
   );
+}
+
+/** Số theo ngày cộng các kênh đang chọn (khoá `tên::Kênh`), kèm đường kỳ trước nếu có. */
+function byPicked(daily: any[], keys: string[], sel: string[]) {
+  return daily
+    .filter((d) => keys.some((k) => sel.some((ch) => d[`${k}::${ch}`] != null || d[`prev::${k}::${ch}`] != null)))
+    .map((d) => {
+      const out: Record<string, any> = { date: d.date };
+      for (const k of keys) {
+        out[k] = sel.reduce((a, ch) => a + (d[`${k}::${ch}`] || 0), 0);
+        if (sel.some((ch) => d[`prev::${k}::${ch}`] != null)) out[k + PREV_SUFFIX] = sel.reduce((a, ch) => a + (d[`prev::${k}::${ch}`] || 0), 0);
+      }
+      return out;
+    });
+}
+
+/** Tỉ lệ a/b chỉ trên các dòng có đủ cả hai cột, để kênh thiếu cột không làm lệch tỉ lệ tổng. */
+function pairRatio(list: any[], a: string, b: string, mult = 1) {
+  const both = list.filter((r) => r && r[a] != null && r[b] != null);
+  const sb = sumK(both, b);
+  return both.length && sb ? (sumK(both, a) / sb) * mult : null;
+}
+
+/** Dòng Tổng của bảng kênh: cộng các cột số, tính lại tỉ lệ bằng `derive`; có kỳ trước thì kèm `prev` để hiện %. */
+function totalRow(rows: any[], keys: string[], derive: (list: any[]) => Record<string, number | null>, hasPrev: boolean) {
+  const build = (list: any[]) => {
+    const t: Record<string, any> = {};
+    for (const k of keys) t[k] = list.some((r) => r && r[k] != null) ? sumK(list.filter(Boolean), k) : null;
+    return { ...t, ...derive(list.filter(Boolean)) };
+  };
+  const t: Record<string, any> = build(rows);
+  if (hasPrev) t.prev = build(rows.map((r) => r.prev));
+  return t;
 }
 
 const hasAny = (rows: any[], keys: string[]) => rows?.some((r) => keys.some((k) => r[k]));
@@ -250,11 +285,6 @@ export function ChannelOverviewPage() {
                 { key: 'share', label: 'Tỉ trọng', fmt: dash((v) => rate(v)) },
                 mcol('spend', 'Chi phí quảng cáo', vnd),
                 mcol('roi', 'ROI', times, { best: 'max' }),
-                {
-                  key: 'links',
-                  label: 'Chi tiết',
-                  fmt: (_: any, r: any) => (r.organicHref ? <span className="ov-links"><Link href={r.organicHref}>Organic</Link>{r.paidHref && <> · <Link href={r.paidHref}>Paid</Link></>}</span> : ''),
-                },
               ]}
             />
             <p className="ov-more">
@@ -262,6 +292,12 @@ export function ChannelOverviewPage() {
               <Link href="/paid">Tổng quan Paid Media →</Link>
             </p>
           </Card>
+
+          {data.daily.length > 1 && (
+            <Card title="Doanh thu và chi phí theo ngày" sub={`Kênh có số theo ngày; video TikTok không có số theo ngày${pt ? ' · nét đứt là kỳ trước' : ''}`}>
+              <TimeLines data={byPicked(data.daily, ['Doanh thu organic', 'Doanh thu quảng cáo', 'Chi phí quảng cáo'], CHANNELS.map((c) => c.label))} keys={['Doanh thu organic', 'Doanh thu quảng cáo', 'Chi phí quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
+            </Card>
+          )}
 
           {data.tiktokError && <div className="state err">TikTok: {data.tiktokError}</div>}
         </>
@@ -398,15 +434,11 @@ export function OrganicComparePage() {
           })()}
           <Notes list={data.notes} keep={(n) => !isFxNote(n)} />
           {rows.length > 0 && <Points list={organicPoints(rows, !!data.prevRange)} />}
-          {data.daily.some((d: any) => d['Doanh thu organic']) && (
-            <Card title="Doanh thu Organic theo ngày" sub="Cộng tất cả kênh có số theo ngày; video TikTok không có số theo ngày">
-              <TimeLines data={data.daily} keys={['Doanh thu organic']} prefix="" fmt={(v) => `${int(v)}₫`} />
-            </Card>
-          )}
           <Card title="Bảng so sánh kênh Organic" sub='Ô "—" là kênh không có cột đó trong Sheet'>
             <DataTable
               first={channelCol}
               rows={rows}
+              total={totalRow(rows, ['views', 'engagement', 'followers', 'orders', 'revenue'], (l) => ({ engagementRate: pairRatio(l, 'engagement', 'views', 100), revenuePer1kViews: pairRatio(l, 'revenue', 'views', 1000) }), !!data.prevRange)}
               cols={[
                 col('views', 'Lượt xem', num, { best: 'max' }),
                 col('engagement', 'Tương tác', num, { best: 'max' }),
@@ -419,14 +451,8 @@ export function OrganicComparePage() {
             />
           </Card>
           <div className="grid2">
-            <Card title="Lượt xem theo kênh">
-              <Bars data={rows} x="channel" fmt={int} bars={[{ key: 'views', name: 'Lượt xem', color: '#0e7a48' }]} />
-            </Card>
-            <Card title="Doanh thu Organic theo kênh">
-              <Bars data={rows} x="channel" fmt={(v) => `${int(v)}₫`} bars={[{ key: 'revenue', name: 'Doanh thu', color: '#10b981' }]} />
-            </Card>
-            <Card title="Tương tác theo kênh">
-              <Bars data={rows} x="channel" fmt={int} bars={[{ key: 'engagement', name: 'Tương tác', color: '#0284c7' }]} />
+            <Card title="Doanh thu Organic theo ngày" sub={`Kênh đang chọn có số theo ngày; video TikTok không có số theo ngày${data.prevRange ? ' · nét đứt là kỳ trước' : ''}`}>
+              {data.daily.some((d: any) => d['Doanh thu organic']) ? <TimeLines data={byPicked(data.daily, ['Doanh thu organic'], p.sel)} keys={['Doanh thu organic']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa có doanh thu Organic theo ngày trong kỳ.</p>}
             </Card>
             <Card title="Tỉ trọng doanh thu Organic">
               {hasAny(rows, ['revenue']) ? <Donut data={rows.filter((r: any) => r.revenue)} nameKey="channel" valueKey="revenue" fmt={(v) => `${int(v)}₫`} center="doanh thu" /> : <p className="page-sub">Chưa có doanh thu Organic trong kỳ.</p>}
@@ -476,6 +502,7 @@ export function PaidComparePage() {
             <DataTable
               first={channelCol}
               rows={rows}
+              total={totalRow(rows, ['spend', 'impressions', 'clicks', 'conversions', 'revenue'], (l) => ({ ctr: pairRatio(l, 'clicks', 'impressions', 100), cpc: pairRatio(l, 'spend', 'clicks'), cpm: pairRatio(l, 'spend', 'impressions', 1000), cpa: pairRatio(l, 'spend', 'conversions'), roas: pairRatio(l, 'revenue', 'spend') }), !!data.prevRange)}
               cols={[
                 col('spend', 'Chi phí', vnd),
                 col('impressions', 'Hiển thị', num),
@@ -491,24 +518,13 @@ export function PaidComparePage() {
             />
           </Card>
           <div className="grid2">
-            <Card title="Chi phí và doanh thu theo kênh">
-              <Bars data={rows} x="channel" fmt={(v) => `${int(v)}₫`} bars={[{ key: 'spend', name: 'Chi phí', color: '#d97706' }, { key: 'revenue', name: 'Doanh thu', color: '#0e7a48' }]} />
-            </Card>
-            <Card title="ROI theo kênh">
-              <Bars data={rows} x="channel" fmt={(v) => dec(v, 2)} bars={[{ key: 'roas', name: 'ROI', color: '#0d9488' }]} />
+            <Card title="Chi phí và doanh thu quảng cáo theo ngày" sub={`Các kênh đang chọn${data.prevRange ? ' · nét đứt là kỳ trước' : ''}`}>
+              {data.daily.length > 1 ? <TimeLines data={byPicked(data.daily, ['Chi phí quảng cáo', 'Doanh thu quảng cáo'], p.sel)} keys={['Chi phí quảng cáo', 'Doanh thu quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa đủ số theo ngày trong kỳ.</p>}
             </Card>
             <Card title="Tỉ trọng chi phí">
               {hasAny(rows, ['spend']) ? <Donut data={rows.filter((r: any) => r.spend)} nameKey="channel" valueKey="spend" fmt={(v) => `${int(v)}₫`} center="chi phí" /> : <p className="page-sub">Chưa có chi phí quảng cáo trong kỳ.</p>}
             </Card>
-            <Card title="Chi phí / chuyển đổi theo kênh">
-              <Bars data={rows} x="channel" fmt={(v) => `${int(v)}₫`} bars={[{ key: 'cpa', name: 'Chi phí / chuyển đổi', color: '#7c3aed' }]} />
-            </Card>
           </div>
-          {data.daily.length > 1 && (
-            <Card title="Chi phí và doanh thu quảng cáo theo ngày" sub="Cộng tất cả kênh, không theo lựa chọn ở trên">
-              <TimeLines data={data.daily} keys={['Chi phí quảng cáo', 'Doanh thu quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
-            </Card>
-          )}
           <Sources rows={rows} />
         </>
       )}
@@ -563,15 +579,11 @@ export function SalesComparePage() {
             />
           )}
           {rows.length > 0 && <Points list={salesPoints(rows, hp)} />}
-          {data.daily.length > 1 && (
-            <Card title="Doanh thu đơn hàng theo ngày" sub="Đơn không hủy, cộng tất cả kênh (không theo lựa chọn ở trên)">
-              <TimeLines data={data.daily} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} />
-            </Card>
-          )}
           <Card title="So sánh đơn hàng theo kênh">
             <DataTable
               first={channelCol}
               rows={rows}
+              total={totalRow(rows, ['orders', 'cancelled', 'revenue'], (l) => { const o = sumK(l, 'orders'), c = sumK(l, 'cancelled'); return { cancelRate: o + c ? (c / (o + c)) * 100 : null, aov: o ? sumK(l, 'revenue') / o : null }; }, hp)}
               cols={[
                 col('orders', 'Số đơn', num, { best: 'max' }),
                 col('cancelled', 'Đơn hủy', num),
@@ -582,8 +594,8 @@ export function SalesComparePage() {
             />
           </Card>
           <div className="grid2">
-            <Card title="Số đơn theo kênh">
-              <Bars data={rows} x="channel" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0e7a48' }, { key: 'cancelled', name: 'Đơn hủy', color: '#d97706' }]} />
+            <Card title="Doanh thu đơn hàng theo ngày" sub={`Đơn không hủy, các kênh đang chọn${hp ? ' · nét đứt là kỳ trước' : ''}`}>
+              {data.daily.length > 1 ? <TimeLines data={byPicked(data.daily, ['Doanh thu'], p.sel)} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa đủ số theo ngày trong kỳ.</p>}
             </Card>
             <Card title="Tỉ trọng doanh thu đơn hàng">
               {hasAny(rows, ['revenue']) ? <Donut data={rows.filter((r: any) => r.revenue)} nameKey="channel" valueKey="revenue" fmt={(v) => `${int(v)}₫`} center="doanh thu" /> : <p className="page-sub">Chưa có doanh thu đơn hàng trong kỳ.</p>}

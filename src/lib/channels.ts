@@ -1,5 +1,5 @@
 import { loadDataset } from './engine';
-import { comparePeriod } from './period';
+import { attachPrevDaily, comparePeriod } from './period';
 import { buildSourceReport } from './sheetReports';
 import { Metric, buildTikTokGmv, buildTikTokOrders } from './tiktok';
 
@@ -43,12 +43,15 @@ const div = (a: number | null, b: number | null) => (a != null && b ? a / b : nu
 const pick = (list: Metric[], label: string) => list.find((m) => m.label.startsWith(label))?.value || 0;
 
 type DayAcc = Map<string, Record<string, number>>;
-function addDay(acc: DayAcc, date: string, key: string, v: number) {
+/** Cộng vào tổng của ngày, và vào khoá riêng của kênh (`khoá::Kênh`) để giao diện lọc theo kênh đang chọn. */
+function addDay(acc: DayAcc, date: string, key: string, v: number, ch: string) {
   if (!date || !v) return;
   const row = acc.get(date) || {};
   row[key] = (row[key] || 0) + v;
+  row[`${key}::${ch}`] = (row[`${key}::${ch}`] || 0) + v;
   acc.set(date, row);
 }
+
 
 async function collect(q: ChannelQuery) {
   if (q.refresh) await loadDataset(null, null, null, true);
@@ -166,29 +169,29 @@ async function compute(q: ChannelQuery) {
 
   // Theo ngày
   const acc: DayAcc = new Map();
-  for (const d of on('Facebook') ? D(c.fbIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['post impressions'] || 0);
-  for (const d of on('YouTube') ? D(c.ytIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0);
+  for (const d of on('Facebook') ? D(c.fbIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['post impressions'] || 0, 'Facebook');
+  for (const d of on('YouTube') ? D(c.ytIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0, 'YouTube');
   for (const d of on('Shopee') ? D(c.spLive) : []) {
-    addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0);
-    addDay(acc, d.date, 'Doanh thu organic', d.sums?.['gmv (vnd)'] || 0);
+    addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0, 'Shopee');
+    addDay(acc, d.date, 'Doanh thu organic', d.sums?.['gmv (vnd)'] || 0, 'Shopee');
   }
-  for (const d of on('Facebook') ? D(c.fbOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0);
-  for (const d of on('YouTube') ? D(c.ytOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0);
+  for (const d of on('Facebook') ? D(c.fbOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0, 'Facebook');
+  for (const d of on('YouTube') ? D(c.ytOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0, 'YouTube');
   for (const d of on('Facebook') ? D(c.fbAds) : []) {
-    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['amount spent (vnd)'] || 0);
-    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['purchase conversion value'] || 0);
+    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['amount spent (vnd)'] || 0, 'Facebook');
+    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['purchase conversion value'] || 0, 'Facebook');
   }
   for (const d of on('YouTube') ? D(c.ytAds) : []) {
-    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost'] || 0);
-    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['conv. value'] || 0);
+    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost'] || 0, 'YouTube');
+    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['conv. value'] || 0, 'YouTube');
   }
   for (const d of on('Shopee') ? D(c.spAds) : []) {
-    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost (vnd)'] || 0);
-    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['broad gmv (vnd)'] || 0);
+    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost (vnd)'] || 0, 'Shopee');
+    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['broad gmv (vnd)'] || 0, 'Shopee');
   }
   for (const d of on('TikTok') ? (c.ttGmv.daily as any[]) : []) {
-    addDay(acc, d.date, 'Chi phí quảng cáo', d.cost || 0);
-    addDay(acc, d.date, 'Doanh thu quảng cáo', d.revenue || 0);
+    addDay(acc, d.date, 'Chi phí quảng cáo', d.cost || 0, 'TikTok');
+    addDay(acc, d.date, 'Doanh thu quảng cáo', d.revenue || 0, 'TikTok');
   }
   const daily = Array.from(acc.keys())
     .sort()
@@ -264,6 +267,7 @@ export async function buildChannelCompare(q: ChannelQuery) {
     paid: withPrev(cur.paid, prev.paid),
     shop: withPrev(cur.shop, prev.shop),
     mix: withPrev(cur.mix, prev.mix),
+    daily: attachPrevDaily(cur.daily, prev.daily, q.from, pr.from),
     prevRange: pr,
     prevTotals: prev.totals,
   };

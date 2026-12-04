@@ -247,13 +247,6 @@ export function useFetch<T = any>(url: string | null) {
   return { data, loading, error };
 }
 
-const QUICK_RANGES: [string, string][] = [
-  ['7', '7 ngày'],
-  ['30', '30 ngày'],
-  ['month', 'Tháng này'],
-  ['lastmonth', 'Tháng trước'],
-  ['all', 'Tối đa'],
-];
 
 export function PageShell({ crumbs, title, children, f, compare, channels, adPlatforms }: { crumbs: string[]; title: string; children: React.ReactNode; f?: ReturnType<typeof useFilters>; compare?: boolean; channels?: boolean; adPlatforms?: boolean }) {
   const { channel, setChannel, channelLabel, platform, setPlatform, triggerRefresh } = useReportContext();
@@ -276,15 +269,6 @@ export function PageShell({ crumbs, title, children, f, compare, channels, adPla
         <div>
           <h1>{title}</h1>
         </div>
-        {f && (
-          <div className="seg">
-            {QUICK_RANGES.map(([k, lbl]) => (
-              <button key={k} type="button" className={f.range === k ? 'on' : ''} onClick={() => f.set({ r: k, f: null, t: null })}>
-                {lbl}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       {f && <FilterBar f={f} compare={compare} />}
       {f && <FreshnessBar f={f} />}
@@ -466,7 +450,11 @@ export function Card({ title, sub, children, right, className = '' }: { title: s
 /* ---------------- Biểu đồ ---------------- */
 const tip = { contentStyle: { borderRadius: 8, border: '1px solid #e6e8ee', fontSize: 12 } };
 
+export const PREV_SUFFIX = ' · kỳ trước';
+
+/** Đường theo ngày. Dữ liệu có khoá `<tên> · kỳ trước` thì vẽ thêm đường nét đứt cùng màu cho kỳ so sánh. */
 export function TimeLines({ data, keys, prefix, fmt = money, height = 280 }: { data: any[]; keys: string[]; prefix: string; fmt?: (v: number) => string; height?: number }) {
+  const hasPrev = (k: string) => data.some((d) => d[`${prefix}${k}${PREV_SUFFIX}`] != null);
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -476,6 +464,7 @@ export function TimeLines({ data, keys, prefix, fmt = money, height = 280 }: { d
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         {keys.map((k, i) => <Line key={k} type="monotone" dataKey={`${prefix}${k}`} name={k} stroke={PALETTE[i % PALETTE.length]} strokeWidth={2} dot={false} isAnimationActive={false} />)}
+        {keys.filter(hasPrev).map((k) => <Line key={k + PREV_SUFFIX} type="monotone" dataKey={`${prefix}${k}${PREV_SUFFIX}`} name={k + PREV_SUFFIX} stroke={PALETTE[keys.indexOf(k) % PALETTE.length]} strokeOpacity={0.5} strokeDasharray="5 4" strokeWidth={1.5} dot={false} connectNulls isAnimationActive={false} />)}
       </LineChart>
     </ResponsiveContainer>
   );
