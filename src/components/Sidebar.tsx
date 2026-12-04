@@ -60,14 +60,11 @@ export default function Sidebar() {
       label: 'Bán hàng',
       icon: 'sales',
       items: [
-        ['', 'Đơn hàng theo kênh'],
+        ['/don-hang', 'Tổng quan'],
         ['/tiktok/don-hang', 'Đơn TikTok Shop'],
         ['/shopee/don-hang', 'Đơn Shopee'],
         ['/facebook/don-hang', 'Đơn Facebook'],
         ['/youtube/don-hang', 'Đơn YouTube'],
-        ['', 'Tài chính & đối soát'],
-        ['/tiktok/tai-chinh', 'Tài chính TikTok Shop'],
-        ['/shopee/tai-chinh', 'Tài chính Shopee'],
       ],
     },
     {

@@ -218,9 +218,9 @@ export function ChannelOverviewPage() {
 
 // ---------- Chọn nhiều kênh để so sánh (không dùng chung bộ lọc kênh của Tổng quan) ----------
 
-function usePicked(data: any) {
+function usePicked(data: any, listKey = 'mix') {
   const [picked, setPicked] = useState<string[] | null>(null);
-  const mix: MixRow[] = data?.mix || [];
+  const mix: { channel: string; lastDate: string | null }[] = data?.[listKey] || [];
   const all = mix.map((m) => m.channel);
   const filled = mix.filter((m) => m.lastDate).map((m) => m.channel);
   const sel = picked ?? (filled.length ? filled : all);
@@ -455,6 +455,87 @@ export function PaidComparePage() {
               <TimeLines data={data.daily} keys={['Chi phí quảng cáo', 'Doanh thu quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
             </Card>
           )}
+          <Sources rows={rows} />
+        </>
+      )}
+    </PageShell>
+  );
+}
+
+// ---------- Bán hàng: tổng quan và so sánh đơn hàng theo kênh ----------
+
+function salesPoints(rows: any[], hasPrev: boolean): string[] {
+  const out: string[] = [];
+  const orders = sumK(rows, 'orders');
+  const rev = sumK(rows, 'revenue');
+  if (orders > 0) {
+    const top = topBy(rows, 'revenue');
+    if (top.length) out.push(top.length === 1 ? `Chỉ ${top[0].channel} có doanh thu đơn trong kỳ: ${int(rev)}₫ từ ${int(orders)} đơn.` : `${top[0].channel} mang về nhiều doanh thu đơn nhất: ${int(top[0].revenue)}₫ (${pct((top[0].revenue / rev) * 100, 0)} tổng).`);
+    const cr = rows.filter((r) => r.orders > 0 && r.cancelRate != null).sort((a, b) => b.cancelRate - a.cancelRate);
+    if (cr.length) out.push(`Tỉ lệ hủy cao nhất: ${cr[0].channel} (${pct(cr[0].cancelRate, 1)}, ${int(cr[0].cancelled)} đơn hủy).`);
+    const mv = biggestMove(rows, 'orders', hasPrev);
+    if (mv) out.push(`Số đơn ${mv.r.channel} ${mv.diff > 0 ? 'tăng' : 'giảm'} ${int(Math.abs(mv.diff))} đơn so với kỳ trước, biến động lớn nhất trong các kênh.`);
+  }
+  if (!out.length) out.push('Chưa có đơn hàng của các kênh đang chọn trong kỳ.');
+  return out;
+}
+
+export function SalesComparePage() {
+  const f = useFilters();
+  const all = f.range === 'all';
+  const { data, loading, error } = useFetch<any>(`/api/report/sales?from=${all ? '' : f.from}&to=${all ? '' : f.to}&cmp=${f.cmp || 'prev'}`);
+  const p = usePicked(data, 'rows');
+  const rows = p.keep(data?.rows || []);
+  const hp = !!data?.prevRange;
+  const od = sumK(rows, 'orders'), cc = sumK(rows, 'cancelled'), rv = sumK(rows, 'revenue');
+  const pod = sumPrev(rows, 'orders', hp), pcc = sumPrev(rows, 'cancelled', hp), prv = sumPrev(rows, 'revenue', hp);
+  return (
+    <PageShell crumbs={['Bán hàng', 'Tổng quan']} title="Tổng quan bán hàng" f={f}>
+      <State loading={loading} error={error} />
+      {data && (
+        <>
+          <ChannelPicker p={p} />
+          {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
+          <PrevNote range={data.prevRange} />
+          {rows.length > 0 && (
+            <KpiGrid
+              customKey="ov_sales"
+              items={[
+                kd('Doanh thu đơn hàng', '₫', rv, vnd(rv), prv, { hero: true }),
+                kd('Số đơn', '#', od, num(od), pod),
+                kd('Giá trị đơn trung bình', '₫', ratio(rv, od - cc), vnd(ratio(rv, od - cc)), ratio(prv, pod != null && pcc != null ? pod - pcc : null), { note: 'Doanh thu / đơn không hủy' }),
+                kd('Đơn hủy', '#', cc, num(cc), pcc),
+                kd('Tỉ lệ hủy', '%', ratio(cc * 100, od), rate(ratio(cc * 100, od)), ratio(pcc != null ? pcc * 100 : null, pod)),
+              ]}
+            />
+          )}
+          {rows.length > 0 && <Points list={salesPoints(rows, hp)} />}
+          {data.daily.length > 1 && (
+            <Card title="Đơn hàng và doanh thu theo ngày" sub="Cộng tất cả kênh, không theo lựa chọn ở trên">
+              <TimeLines data={data.daily} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} />
+            </Card>
+          )}
+          <Card title="So sánh đơn hàng theo kênh">
+            <DataTable
+              first={channelCol}
+              rows={rows}
+              cols={[
+                col('orders', 'Số đơn', num, { best: 'max' }),
+                col('cancelled', 'Đơn hủy', num),
+                col('cancelRate', 'Tỉ lệ hủy', rate, { best: 'min' }),
+                col('revenue', 'Doanh thu', vnd, { best: 'max' }),
+                col('aov', 'Giá trị đơn trung bình', vnd, { best: 'max' }),
+              ]}
+            />
+          </Card>
+          <div className="grid2">
+            <Card title="Số đơn theo kênh">
+              <Bars data={rows} x="channel" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0e7a48' }, { key: 'cancelled', name: 'Đơn hủy', color: '#d97706' }]} />
+            </Card>
+            <Card title="Tỉ trọng doanh thu đơn hàng">
+              {hasAny(rows, ['revenue']) ? <Donut data={rows.filter((r: any) => r.revenue)} nameKey="channel" valueKey="revenue" fmt={(v) => `${int(v)}₫`} center="doanh thu" /> : <p className="page-sub">Chưa có doanh thu đơn hàng trong kỳ.</p>}
+            </Card>
+          </div>
           <Sources rows={rows} />
         </>
       )}
