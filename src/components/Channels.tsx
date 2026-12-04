@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { useState } from 'react';
+import { CHANNELS } from '@/lib/platformConfig';
 import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
 import { dec, deltaPct, dmyFull, int, pct } from './format';
 import { useReportContext } from '@/lib/context';
@@ -214,16 +216,51 @@ export function ChannelOverviewPage() {
   );
 }
 
+// ---------- Chọn nhiều kênh để so sánh (không dùng chung bộ lọc kênh của Tổng quan) ----------
+
+function usePicked(data: any) {
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const mix: MixRow[] = data?.mix || [];
+  const all = mix.map((m) => m.channel);
+  const filled = mix.filter((m) => m.lastDate).map((m) => m.channel);
+  const sel = picked ?? (filled.length ? filled : all);
+  const toggle = (ch: string) => setPicked(sel.includes(ch) ? sel.filter((x) => x !== ch) : all.filter((x) => x === ch || sel.includes(x)));
+  return { all, filled, sel, toggle, keep: (rows: any[]): any[] => rows.filter((x) => sel.includes(x.channel)) };
+}
+
+function ChannelPicker({ p }: { p: ReturnType<typeof usePicked> }) {
+  if (!p.all.length) return null;
+  return (
+    <div className="channel-bar" role="group" aria-label="Chọn kênh để so sánh">
+      <span className="pick-label">So sánh:</span>
+      {p.all.map((ch) => {
+        const on = p.sel.includes(ch);
+        const color = CHANNELS.find((c) => c.label === ch)?.color || '#64748b';
+        return (
+          <button key={ch} type="button" className={'ch-pill' + (on ? ' on' : '')} aria-pressed={on} onClick={() => p.toggle(ch)}>
+            <span className="ch-dot" style={{ background: on ? '#86efac' : color }} />
+            {ch}
+            {!p.filled.includes(ch) && <small className="pick-empty">chưa nhập</small>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ---------- Organic: so sánh kênh ----------
 
 export function OrganicComparePage() {
-  const { f, channelLabel, data, loading, error } = useChannels();
-  const rows = data?.organic || [];
+  const { f, data, loading, error } = useChannels();
+  const p = usePicked(data);
+  const rows = p.keep(data?.organic || []);
   return (
     <PageShell crumbs={['Organic', 'So sánh kênh']} title="So sánh kênh Organic" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
+          <ChannelPicker p={p} />
+          {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           <PrevNote range={data.prevRange} />
           <Insight>Lượt xem, tương tác, người theo dõi mới và doanh thu từ nội dung tự nhiên của Facebook, YouTube, TikTok và Shopee. Ô "—" là kênh không có cột đó trong Sheet.</Insight>
           <Card title="Bảng so sánh kênh Organic">
@@ -266,13 +303,16 @@ export function OrganicComparePage() {
 // ---------- Paid Media: so sánh kênh ----------
 
 export function PaidComparePage() {
-  const { f, channelLabel, data, loading, error } = useChannels();
-  const rows = data?.paid || [];
+  const { f, data, loading, error } = useChannels();
+  const p = usePicked(data);
+  const rows = p.keep(data?.paid || []);
   return (
     <PageShell crumbs={['Paid Media', 'So sánh kênh']} title="So sánh kênh Paid Media" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
+          <ChannelPicker p={p} />
+          {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           <PrevNote range={data.prevRange} />
           <Insight>
             Chi phí, phân phối và hiệu quả quảng cáo của Facebook Ads, YouTube Ads, TikTok GMV Max và Shopee Ads. CTR, CPC, CPM, CPA và ROI tính lại từ tổng của kỳ.
@@ -310,7 +350,7 @@ export function PaidComparePage() {
             </Card>
           </div>
           {data.daily.length > 1 && (
-            <Card title="Chi phí và doanh thu quảng cáo theo ngày" sub="Cộng tất cả kênh">
+            <Card title="Chi phí và doanh thu quảng cáo theo ngày" sub="Cộng tất cả kênh, không theo lựa chọn ở trên">
               <TimeLines data={data.daily} keys={['Chi phí quảng cáo', 'Doanh thu quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
             </Card>
           )}
