@@ -804,3 +804,63 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
 th .th-def { text-decoration: underline dotted #94a3b8; text-underline-offset: 3px; }
 th[tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .legend .legend-val { margin-left: auto; margin-right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ===== Lớp tối giản cho toàn bộ tool =====
+   Phẳng: không đổ bóng, không chuyển màu. Phân cấp bằng cỡ chữ và khoảng trắng; màu thương hiệu chỉ dùng cho trạng thái đang chọn. */
+.side { background: #062a1b; }
+.nav-item.on, .nav-item.active-parent { background: rgba(255, 255, 255, 0.1); font-weight: 600; }
+.sub-item.on { background: rgba(255, 255, 255, 0.08); }
+.side-foot { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+.plat-tabs button.on { box-shadow: none; background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.22); }
+.sub-head { font-weight: 600; letter-spacing: 0.03em; color: rgba(255, 255, 255, 0.4); }
+
+.top-pill { font-weight: 500; }
+.top-pill.ai-btn, .top-pill.ai-btn:hover { background: var(--brand); border-color: var(--brand); box-shadow: none; }
+.top-pill.ai-btn:hover { background: var(--brand-d); border-color: var(--brand-d); }
+
+.page-head { margin-bottom: 18px; }
+.page-head h1 { font-size: 22px; font-weight: 650; text-transform: none; letter-spacing: -0.015em; }
+h1, h2.sec { font-weight: 650; }
+h2.sec { margin-top: 28px; font-size: 15px; }
+
+.filters-card { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0 0 14px; margin-bottom: 20px; box-shadow: none; }
+.seg button { font-weight: 500; }
+.filters .ghost { background: #fff; font-weight: 500; }
+.filters .ghost:hover { background: #fff; border-color: var(--brand); }
+
+.channel-bar { background: transparent; border: 0; padding: 0; margin-bottom: 18px; box-shadow: none; }
+.ch-pill { background: #fff; font-weight: 500; }
+.ch-pill:hover { background: #fff; border-color: #94a3b8; }
+
+.insight { background: #fff; border-color: var(--line); padding: 14px 18px; margin-bottom: 18px; }
+.kpi-notes { background: transparent; border-color: var(--line); }
+
+.kpis { gap: 14px; margin-bottom: 20px; }
+.kpi { border-radius: 12px; padding: 16px 18px; min-height: 104px; box-shadow: none; transition: border-color 0.15s; }
+.kpi:hover { border-color: #cbd5e1; box-shadow: none; }
+.kpi.hero { background: #fff; border-color: var(--line); }
+.kpi.hero .kpi-val { font-size: 26px; }
+.kpi-top { font-weight: 500; color: var(--muted); }
+.kpi-top i { background: none; width: auto; height: auto; color: #94a3b8; font-size: 12.5px; }
+.kpi-val { font-weight: 650; margin: 10px 0 4px; }
+.delta { font-weight: 500; }
+
+.grid2 { gap: 16px; margin-bottom: 16px; }
+.card, .t1, .ekpi { box-shadow: none; border-radius: 12px; }
+.card { padding: 20px 22px; margin-bottom: 16px; }
+.card header { margin-bottom: 14px; }
+.card h3 { font-size: 14.5px; font-weight: 600; }
+.ekpi:hover { border-color: #cbd5e1; }
+.mint-box { background: #fff; border-color: var(--line); }
+
+thead th { background: #fff; font-weight: 500; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
+thead th.l { background: #fff; }
+td.best { background: none; color: var(--brand-d); font-weight: 650; }
+tfoot td, tfoot td.first { background: #fafbfa; font-weight: 600; border-top: 1px solid var(--line); }
+
+.ov-head h2 { font-size: 16px; font-weight: 650; text-transform: none; letter-spacing: -0.01em; }
+.tag-empty { font-weight: 500; }
+
+@media (max-width: 860px) {
+  .mbar { background: #062a1b; box-shadow: none; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+}
