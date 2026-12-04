@@ -759,3 +759,8 @@ td small.neg, td small.pos { font-weight: 600; font-size: 11px; }
 .acc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .acc-actions button { padding: 4px 9px; font-size: 12px; }
 .acc-ok { margin: 6px 0 0; color: var(--good); font-size: 12.5px; }
+
+/* Tiêu đề cột có chú giải, sắp xếp bằng bàn phím */
+th .th-def { text-decoration: underline dotted #94a3b8; text-underline-offset: 3px; }
+th[tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.legend .legend-val { margin-left: auto; margin-right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }

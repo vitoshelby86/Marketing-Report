@@ -9,7 +9,7 @@ import { PALETTE, addDays, deltaPct, dmy, dmyFull, int, money, pct, todayVN } fr
 import { useReportContext } from '@/lib/context';
 import { CHANNELS } from '@/lib/platformConfig';
 import { registerKpiCatalog, useKpiLayout } from './KpiCustomize';
-import { deltaClass, metricDef } from '@/lib/metrics';
+import { channelColor, deltaClass, metricDef, seriesColor } from '@/lib/metrics';
 import { comparePeriod } from '@/lib/period';
 
 /* ---------------- Bộ lọc ---------------- */
@@ -463,8 +463,8 @@ export function TimeLines({ data, keys, prefix, fmt = money, height = 280 }: { d
         <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={92} />
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        {keys.map((k, i) => <Line key={k} type="monotone" dataKey={`${prefix}${k}`} name={k} stroke={PALETTE[i % PALETTE.length]} strokeWidth={2} dot={false} isAnimationActive={false} />)}
-        {keys.filter(hasPrev).map((k) => <Line key={k + PREV_SUFFIX} type="monotone" dataKey={`${prefix}${k}${PREV_SUFFIX}`} name={k + PREV_SUFFIX} stroke={PALETTE[keys.indexOf(k) % PALETTE.length]} strokeOpacity={0.5} strokeDasharray="5 4" strokeWidth={1.5} dot={false} connectNulls isAnimationActive={false} />)}
+        {keys.map((k, i) => <Line key={k} type="monotone" dataKey={`${prefix}${k}`} name={k} stroke={seriesColor(k, PALETTE[i % PALETTE.length])} strokeWidth={2} dot={false} isAnimationActive={false} />)}
+        {keys.filter(hasPrev).map((k) => <Line key={k + PREV_SUFFIX} type="monotone" dataKey={`${prefix}${k}${PREV_SUFFIX}`} name={k + PREV_SUFFIX} stroke={seriesColor(k, PALETTE[keys.indexOf(k) % PALETTE.length])} strokeOpacity={0.5} strokeDasharray="5 4" strokeWidth={1.5} dot={false} connectNulls isAnimationActive={false} />)}
       </LineChart>
     </ResponsiveContainer>
   );
@@ -478,7 +478,7 @@ export function Donut({ data, nameKey, valueKey, fmt = money, center }: { data: 
         <ResponsiveContainer width="100%" height={200}>
           <PieChart>
             <Pie data={data} dataKey={valueKey} nameKey={nameKey} innerRadius={58} outerRadius={88} paddingAngle={1} isAnimationActive={false}>
-              {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
+              {data.map((d, i) => <Cell key={i} fill={channelColor(String(d[nameKey]), PALETTE[i % PALETTE.length])} />)}
             </Pie>
             <Tooltip {...tip} formatter={(v: any) => fmt(Number(v))} />
           </PieChart>
@@ -487,7 +487,7 @@ export function Donut({ data, nameKey, valueKey, fmt = money, center }: { data: 
       </div>
       <ul className="legend">
         {data.map((d, i) => (
-          <li key={i}><i style={{ background: PALETTE[i % PALETTE.length] }} /><span>{d[nameKey]}</span><b>{total ? pct((d[valueKey] / total) * 100) : '–'}</b></li>
+          <li key={i} title={fmt(d[valueKey])}><i style={{ background: channelColor(String(d[nameKey]), PALETTE[i % PALETTE.length]) }} /><span>{d[nameKey]}</span><small className="legend-val">{fmt(d[valueKey])}</small><b>{total ? pct((d[valueKey] / total) * 100) : '–'}</b></li>
         ))}
       </ul>
     </div>
@@ -503,7 +503,7 @@ export function Bars({ data, x, bars, fmt = money, height = 260, rotate }: { dat
         <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={92} />
         <Tooltip {...tip} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        {bars.map((b, i) => <Bar key={b.key} dataKey={b.key} name={b.name} fill={b.color || PALETTE[i]} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
+        {bars.map((b, i) => <Bar key={b.key} dataKey={b.key} name={b.name} fill={b.color || seriesColor(b.name, PALETTE[i % PALETTE.length])} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
       </BarChart>
     </ResponsiveContainer>
   );
@@ -554,7 +554,12 @@ export function DataTable({ cols, rows, total, first, search, maxRows = 500 }: {
   const view = useMemo(() => {
     let r = rows;
     if (term) r = r.filter((x) => String(x[first.key] ?? '').toLowerCase().includes(term.toLowerCase()));
-    if (sort) r = [...r].sort((a, b) => ((a[sort.key] ?? 0) > (b[sort.key] ?? 0) ? 1 : -1) * sort.dir);
+    // Ô trống ("—") luôn xếp cuối, bất kể chiều sắp xếp
+    if (sort) r = [...r].sort((a, b) => {
+      const x = a[sort.key], y = b[sort.key];
+      if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+      return (x > y ? 1 : x < y ? -1 : 0) * sort.dir;
+    });
     return r.slice(0, maxRows);
   }, [rows, sort, term, first.key, maxRows]);
   const bests = useMemo(() => {
@@ -568,11 +573,24 @@ export function DataTable({ cols, rows, total, first, search, maxRows = 500 }: {
   }, [rows, cols]);
   const groups: { name: string; span: number }[] = [];
   cols.forEach((c) => { const g = c.group || ''; if (groups.length && groups[groups.length - 1].name === g) groups[groups.length - 1].span++; else groups.push({ name: g, span: 1 }); });
-  const th = (c: Col) => (
-    <th key={c.key} className={c.align === 'left' ? 'l' : ''} onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: (-s.dir as 1 | -1) } : { key: c.key, dir: -1 }))}>
-      {c.label}{sort?.key === c.key ? (sort.dir === -1 ? ' ↓' : ' ↑') : ''}
-    </th>
-  );
+  const toggle = (key: string) => setSort((s) => (s?.key === key ? { key, dir: (-s.dir as 1 | -1) } : { key, dir: -1 }));
+  const th = (c: Col) => {
+    const def = metricDef(c.label);
+    const on = sort?.key === c.key;
+    return (
+      <th
+        key={c.key}
+        className={c.align === 'left' ? 'l' : ''}
+        tabIndex={0}
+        aria-sort={on ? (sort!.dir === -1 ? 'descending' : 'ascending') : 'none'}
+        title={def ? `${def.note} Bấm để sắp xếp.` : 'Bấm để sắp xếp'}
+        onClick={() => toggle(c.key)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(c.key); } }}
+      >
+        <span className={def ? 'th-def' : ''}>{c.label}</span>{on ? (sort!.dir === -1 ? ' ↓' : ' ↑') : ''}
+      </th>
+    );
+  };
   return (
     <div>
       {search && <input className="search" placeholder="Tìm theo tên…" value={term} onChange={(e) => setTerm(e.target.value)} />}

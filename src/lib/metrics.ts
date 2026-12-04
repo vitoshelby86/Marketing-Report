@@ -70,3 +70,21 @@ export function deltaClass(label: string, d: number, lowerIsBetter?: boolean): '
   const down = lowerIsBetter ?? tone === 'down';
   return (down ? d < 0 : d > 0) ? 'up' : 'down';
 }
+
+/** Màu cố định cho từng loại chỉ số trên biểu đồ, để cùng chỉ số luôn cùng màu ở mọi trang. */
+const SERIES_COLORS: [RegExp, string][] = [
+  [/doanh thu (quảng cáo|paid)|doanh thu gộp|gmv/i, '#0d9488'],
+  [/doanh thu/i, '#15803d'],
+  [/chi phí|ngân sách/i, '#d97706'],
+  [/roi/i, '#0f766e'],
+  [/đơn/i, '#0284c7'],
+  [/lượt xem|hiển thị/i, '#7c3aed'],
+  [/tương tác|thích|bình luận/i, '#db2777'],
+];
+export function seriesColor(label: string, fallback: string): string {
+  return SERIES_COLORS.find(([re]) => re.test(label))?.[1] || fallback;
+}
+
+/** Màu cố định của từng kênh trên biểu đồ tỉ trọng (dễ phân biệt hơn màu thương hiệu, vốn trùng nhiều sắc đỏ). */
+const CHANNEL_CHART: Record<string, string> = { Facebook: '#2563eb', YouTube: '#dc2626', TikTok: '#0f172a', Shopee: '#ea580c' };
+export const channelColor = (name: string, fallback: string) => CHANNEL_CHART[name] || fallback;
