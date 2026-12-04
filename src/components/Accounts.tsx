@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Card } from './kit';
 import { useAuth } from '@/lib/authClient';
 import { ALL_CHANNELS, ROLES, roleLabel, type ChannelKey, type Role } from '@/lib/roles';
 
@@ -26,13 +25,15 @@ function ChannelBoxes({ value, onChange, disabled }: { value: ChannelKey[]; onCh
   );
 }
 
-/** Quản lý tài khoản (chỉ CEO). */
+/** Quản lý tài khoản (chỉ CEO): danh sách trước, biểu mẫu thêm mới mở khi cần. */
 export function AccountCard() {
   const { user } = useAuth();
   const [list, setList] = useState<U[] | null>(null);
   const [err, setErr] = useState('');
   const [notice, setNotice] = useState<{ who: string; password: string } | null>(null);
-  const [form, setForm] = useState<{ name: string; username: string; role: Role; channels: ChannelKey[] }>({ name: '', username: '', role: 'truong_phong', channels: [] });
+  const empty = { name: '', username: '', role: 'truong_phong' as Role, channels: [] as ChannelKey[] };
+  const [form, setForm] = useState(empty);
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = () => call('GET').then((j) => setList(j.users)).catch((e) => setErr(e.message));
@@ -47,81 +48,91 @@ export function AccountCard() {
       const j = await fn();
       if (j?.password) setNotice({ who: j.user.name || j.user.username, password: j.password });
       await load();
+      return true;
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const create = (e: React.FormEvent) => {
+  const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    run(async () => {
-      const j = await call('POST', form);
-      setForm({ name: '', username: '', role: 'truong_phong', channels: [] });
-      return j;
-    });
+    const ok = await run(() => call('POST', form));
+    if (ok) {
+      setForm(empty);
+      setAdding(false);
+    }
   };
 
   return (
-    <Card title="Tài khoản" sub="Tạo tài khoản, giao vai trò và kênh. Thay đổi áp dụng ở lần chuyển trang kế tiếp của người đó.">
-      <form className="acc-form" onSubmit={create}>
-        <input placeholder="Họ tên" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Họ tên" />
-        <input placeholder="Tên đăng nhập" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} aria-label="Tên đăng nhập" autoCapitalize="none" spellCheck={false} required />
-        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })} aria-label="Vai trò">
-          {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-        </select>
-        {form.role === 'truong_phong' && <ChannelBoxes value={form.channels} onChange={(channels) => setForm({ ...form, channels })} />}
-        <button type="submit" className="primary" disabled={busy}>Tạo tài khoản</button>
-      </form>
-      <ul className="acc-roles">
-        {ROLES.map((r) => <li key={r.id}><b>{r.label}:</b> {r.desc}</li>)}
-      </ul>
+    <div className="st-block">
+      <div className="st-bar">
+        <span className="st-count">{list ? `${list.length} tài khoản` : 'Đang tải…'}</span>
+        {!adding && <button type="button" className="primary" onClick={() => setAdding(true)}>Thêm tài khoản</button>}
+      </div>
+
+      {adding && (
+        <form className="st-form" onSubmit={create}>
+          <div className="st-fields">
+            <label className="st-field"><span>Họ tên</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label className="st-field"><span>Tên đăng nhập</span><input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoCapitalize="none" spellCheck={false} required /></label>
+            <label className="st-field"><span>Vai trò</span>
+              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+                {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="st-hint">{ROLES.find((r) => r.id === form.role)?.desc}</p>
+          {form.role === 'truong_phong' && (
+            <div className="st-field"><span>Kênh được xem</span><ChannelBoxes value={form.channels} onChange={(channels) => setForm({ ...form, channels })} /></div>
+          )}
+          <div className="st-form-actions">
+            <button type="submit" className="primary" disabled={busy}>Tạo tài khoản</button>
+            <button type="button" className="st-text" onClick={() => { setAdding(false); setForm(empty); }}>Huỷ</button>
+          </div>
+        </form>
+      )}
 
       {notice && (
-        <div className="acc-notice" role="status">
-          Mật khẩu ban đầu của <b>{notice.who}</b>: <code>{notice.password}</code>. Gửi riêng cho người đó; mật khẩu chỉ hiện một lần và họ sẽ được nhắc đổi sau khi đăng nhập.
-          <button type="button" onClick={() => setNotice(null)}>Đã lưu</button>
+        <div className="st-notice" role="status">
+          <span>Mật khẩu ban đầu của <b>{notice.who}</b>: <code>{notice.password}</code>. Chỉ hiện một lần, hãy gửi riêng cho người đó. Họ sẽ được nhắc đổi khi đăng nhập.</span>
+          <button type="button" className="st-text" onClick={() => setNotice(null)}>Đã lưu</button>
         </div>
       )}
       {err && <p className="login-err" role="alert">{err}</p>}
 
       {list && (
-        <div className="tablewrap">
-          <table className="acc-table">
-            <thead>
-              <tr><th>Người dùng</th><th>Vai trò</th><th>Kênh được xem</th><th>Trạng thái</th><th aria-label="Thao tác" /></tr>
-            </thead>
-            <tbody>
-              {list.map((u) => {
-                const self = u.username === user?.username;
-                return (
-                  <tr key={u.username} className={u.locked ? 'locked' : ''}>
-                    <td><b>{u.name}</b><small>{u.username}{self ? ' · bạn' : ''}</small></td>
-                    <td>
-                      <select value={u.role} disabled={busy || self} aria-label={`Vai trò của ${u.name}`} onChange={(e) => run(() => call('PATCH', { username: u.username, role: e.target.value, channels: e.target.value === 'truong_phong' && !u.channels.length ? ALL_CHANNELS.map((c) => c.id) : u.channels }))}>
-                        {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                      </select>
-                    </td>
-                    <td>{u.role === 'ceo' ? 'Tất cả' : <ChannelBoxes value={u.channels} disabled={busy} onChange={(channels) => run(() => call('PATCH', { username: u.username, channels }))} />}</td>
-                    <td>{u.locked ? 'Đã khoá' : u.mustChange ? 'Chưa đổi mật khẩu' : 'Đang dùng'}</td>
-                    <td className="acc-actions">
-                      <button type="button" disabled={busy} onClick={() => run(() => call('PATCH', { username: u.username, resetPassword: true }))}>Đặt lại mật khẩu</button>
-                      {!self && <button type="button" disabled={busy} onClick={() => run(() => call('PATCH', { username: u.username, locked: !u.locked }))}>{u.locked ? 'Mở khoá' : 'Khoá'}</button>}
-                      {!self && (
-                        <button type="button" className="danger" disabled={busy} onClick={() => window.confirm(`Xoá tài khoản ${u.name} (${roleLabel(u.role)})? Không hoàn tác được.`) && run(() => call('DELETE', undefined, `?username=${encodeURIComponent(u.username)}`))}>
-                          Xoá
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ul className="st-users">
+          {list.map((u) => {
+            const self = u.username === user?.username;
+            const status = u.locked ? 'Đã khoá' : u.mustChange ? 'Chưa đổi mật khẩu' : 'Đang dùng';
+            return (
+              <li key={u.username} className={'st-user' + (u.locked ? ' locked' : '')}>
+                <div className="st-user-id">
+                  <b>{u.name}</b>
+                  <small>{u.username}{self ? ' · bạn' : ''} · <span className={'st-dot' + (u.locked ? ' off' : u.mustChange ? ' warn' : '')}>{status}</span></small>
+                </div>
+                <select className="st-role" value={u.role} disabled={busy || self} aria-label={`Vai trò của ${u.name}`} onChange={(e) => run(() => call('PATCH', { username: u.username, role: e.target.value, channels: e.target.value === 'truong_phong' && !u.channels.length ? ALL_CHANNELS.map((c) => c.id) : u.channels }))}>
+                  {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                </select>
+                <div className="st-user-ch">{u.role === 'ceo' ? <span className="st-muted">Mọi kênh</span> : <ChannelBoxes value={u.channels} disabled={busy} onChange={(channels) => run(() => call('PATCH', { username: u.username, channels }))} />}</div>
+                <div className="st-user-act">
+                  <button type="button" className="st-text" disabled={busy} onClick={() => run(() => call('PATCH', { username: u.username, resetPassword: true }))}>Đặt lại mật khẩu</button>
+                  {!self && <button type="button" className="st-text" disabled={busy} onClick={() => run(() => call('PATCH', { username: u.username, locked: !u.locked }))}>{u.locked ? 'Mở khoá' : 'Khoá'}</button>}
+                  {!self && (
+                    <button type="button" className="st-text danger" disabled={busy} onClick={() => window.confirm(`Xoá tài khoản ${u.name} (${roleLabel(u.role)})? Không hoàn tác được.`) && run(() => call('DELETE', undefined, `?username=${encodeURIComponent(u.username)}`))}>
+                      Xoá
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -141,16 +152,12 @@ export function PasswordCard() {
     reload();
   };
   return (
-    <section id="mat-khau">
-      <Card title="Đổi mật khẩu">
-        <form className="acc-form" onSubmit={submit}>
-          <input type="password" placeholder="Mật khẩu hiện tại" aria-label="Mật khẩu hiện tại" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} required />
-          <input type="password" placeholder="Mật khẩu mới (tối thiểu 8 ký tự)" aria-label="Mật khẩu mới" autoComplete="new-password" minLength={8} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} required />
-          <input type="password" placeholder="Nhập lại mật khẩu mới" aria-label="Nhập lại mật khẩu mới" autoComplete="new-password" minLength={8} value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required />
-          <button type="submit" className="primary">Đổi mật khẩu</button>
-        </form>
-        {msg && <p className={msg.ok ? 'acc-ok' : 'login-err'} role="status">{msg.text}</p>}
-      </Card>
-    </section>
+    <form className="st-form st-narrow" onSubmit={submit}>
+      <label className="st-field"><span>Mật khẩu hiện tại</span><input type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} required /></label>
+      <label className="st-field"><span>Mật khẩu mới</span><input type="password" autoComplete="new-password" minLength={8} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} required /><small>Tối thiểu 8 ký tự</small></label>
+      <label className="st-field"><span>Nhập lại mật khẩu mới</span><input type="password" autoComplete="new-password" minLength={8} value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required /></label>
+      <div className="st-form-actions"><button type="submit" className="primary">Đổi mật khẩu</button></div>
+      {msg && <p className={msg.ok ? 'acc-ok' : 'login-err'} role="status">{msg.text}</p>}
+    </form>
   );
 }

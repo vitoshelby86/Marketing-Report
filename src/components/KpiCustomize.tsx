@@ -174,16 +174,18 @@ function Row({ id, index, total, on, onToggle, onMove }: { id: string; index: nu
   return (
     <li ref={setNodeRef} className={'kc-row' + (isDragging ? ' dragging' : '') + (on ? '' : ' off')} style={{ transform: CSS.Transform.toString(transform), transition }}>
       <button type="button" ref={setActivatorNodeRef} className="kc-handle" aria-label={`Kéo để đổi vị trí ${id}`} {...attributes} {...listeners}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.8" /><circle cx="15" cy="6" r="1.8" /><circle cx="9" cy="12" r="1.8" /><circle cx="15" cy="12" r="1.8" /><circle cx="9" cy="18" r="1.8" /><circle cx="15" cy="18" r="1.8" /></svg>
       </button>
-      <label className="kc-label">
-        <input type="checkbox" checked={on} onChange={onToggle} />
-        <span>{id}</span>
-      </label>
+      <span className="kc-idx" aria-hidden="true">{index + 1}</span>
+      <span className="kc-name">{id}</span>
       <span className="kc-moves">
         <button type="button" aria-label={`Đưa ${id} lên`} disabled={index === 0} onClick={() => onMove(index - 1)}>↑</button>
         <button type="button" aria-label={`Đưa ${id} xuống`} disabled={index === total - 1} onClick={() => onMove(index + 1)}>↓</button>
       </span>
+      <label className="switch kc-switch" title={on ? 'Đang hiện' : 'Đang ẩn'}>
+        <input type="checkbox" checked={on} onChange={onToggle} aria-label={`Hiện ${id}`} />
+        <i />
+      </label>
     </li>
   );
 }
@@ -202,10 +204,10 @@ export function KpiCustomizer({ lay, title = 'Tuỳ chỉnh chỉ số', onClose
       <div className="kc-head">
         <div>
           <b>{title}</b>
-          <span>Đang hiện {lay.visible.length}/{lay.order.length} chỉ số. Ô đứng đầu là ô lớn trên trang.{note ? ` ${note}` : ''}</span>
+          <span>Hiện {lay.visible.length}/{lay.order.length} · ô bật đầu tiên là ô lớn trên trang{note ? ` · ${note}` : ''}</span>
         </div>
         <div className="kc-actions">
-          <button type="button" className="kc-link" onClick={lay.reset} disabled={!lay.customized}>Khôi phục mặc định</button>
+          {lay.customized && <button type="button" className="kc-link" onClick={lay.reset}>Khôi phục mặc định</button>}
           {onClose && <button type="button" className="kc-done" onClick={onClose}>Xong</button>}
         </div>
       </div>

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Card, PageShell } from './kit';
+import { PageShell } from './kit';
 import { KpiCustomizer, readKpiCatalog, registerKpiCatalog, useSettingsLayout, type KpiCatalog } from './KpiCustomize';
 import { AccountCard, PasswordCard } from './Accounts';
 import { useAuth } from '@/lib/authClient';
@@ -90,8 +90,10 @@ function Editor({ k, cat, title, href, onLoaded, editRole, note }: { k: string; 
     if (state === 'failed') return <p className="page-sub">Không tải được danh sách chỉ số. Kiểm tra tab dữ liệu của <Link href={href}>{title}</Link> trong Nguồn dữ liệu.</p>;
     return <p className="page-sub">Đang tải danh sách chỉ số…</p>;
   }
-  return <KpiCustomizer lay={lay} title={`Chỉ số hiển thị · ${title}`} note={note} />;
+  return <KpiCustomizer lay={lay} title={title} note={note} />;
 }
+
+type Tab = 'chi-so' | 'tai-khoan' | 'mat-khau';
 
 export function SettingsPage() {
   const { enabled, user } = useAuth();
@@ -106,67 +108,119 @@ export function SettingsPage() {
   const all = groups.flatMap((g) => g.items);
   const [sel, setSel] = useState('ov_sales');
   const page = all.find((x) => x.key === sel) || all[0];
-  const sub = ceo
-    ? 'Chọn vai trò và trang, bật hoặc tắt chỉ số, kéo thả để đổi thứ tự. Lưu chung trên server, áp cho mọi tài khoản của vai trò đó.'
-    : tp
-      ? 'Trong bộ chỉ số CEO đã cấp cho vai trò Trưởng phòng, bạn có thể ẩn hoặc sắp xếp lại cho riêng mình (lưu trên trình duyệt này).'
-      : 'Chọn trang, bật hoặc tắt chỉ số và kéo thả để đổi thứ tự. Đang lưu trên trình duyệt này vì chưa bật đăng nhập.';
+
+  // Mục đang mở lấy theo #hash để liên kết thẳng được (ví dụ #mat-khau từ lời nhắc đổi mật khẩu)
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'chi-so', label: 'Chỉ số hiển thị' },
+    ...(!enabled || ceo ? [{ id: 'tai-khoan' as Tab, label: 'Tài khoản' }] : []),
+    ...(enabled && user ? [{ id: 'mat-khau' as Tab, label: 'Mật khẩu' }] : []),
+  ];
+  const [tab, setTab] = useState<Tab>('chi-so');
+  useEffect(() => {
+    const read = () => {
+      const h = window.location.hash.slice(1) as Tab;
+      if (tabs.some((t) => t.id === h)) setTab(h);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, [tabs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (t: Tab) => {
+    setTab(t);
+    window.history.replaceState(null, '', `#${t}`);
+  };
+
+  const head: Record<Tab, { title: string; sub: string }> = {
+    'chi-so': {
+      title: 'Chỉ số hiển thị',
+      sub: ceo
+        ? 'Bật, tắt và sắp xếp ô chỉ số của từng trang cho mỗi vai trò. Áp cho mọi tài khoản của vai trò đó.'
+        : tp
+          ? 'Ẩn hoặc sắp xếp lại các chỉ số CEO đã cấp, chỉ áp cho bạn trên trình duyệt này.'
+          : 'Bật, tắt và sắp xếp ô chỉ số của từng trang. Lưu trên trình duyệt này.',
+    },
+    'tai-khoan': { title: 'Tài khoản', sub: enabled ? 'Giao vai trò và kênh. Thay đổi áp dụng ở lần chuyển trang kế tiếp của người đó.' : 'Đăng nhập theo vai trò chưa bật.' },
+    'mat-khau': { title: 'Mật khẩu', sub: `Đổi mật khẩu cho tài khoản ${user?.username || ''}.` },
+  };
+  const cur = tabs.some((t) => t.id === tab) ? tab : 'chi-so';
+
   return (
     <PageShell crumbs={['Cài đặt']} title="Cài đặt">
-      {ceo && <AccountCard />}
-      <Card title="Chỉ số hiển thị" sub={sub}>
-        {ceo && (
-          <div className="seg role-seg" role="group" aria-label="Chọn vai trò">
-            {ROLES.map((r) => (
-              <button key={r.id} type="button" className={editRole === r.id ? 'on' : ''} aria-pressed={editRole === r.id} onClick={() => setEditRole(r.id)}>
-                {r.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {page ? (
-          <div className="set-grid">
-            <nav className="set-pages" aria-label="Chọn trang">
-              {groups.map((g) => (
-                <div key={g.group}>
-                  <span className="sub-head-l">{g.group}</span>
-                  {g.items.map((x) => (
-                    <button key={x.key} type="button" className={'set-page' + (page.key === x.key ? ' on' : '')} aria-pressed={page.key === x.key} onClick={() => setSel(x.key)}>
-                      {x.title}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </nav>
-            <div className="set-body">
-              <Editor
-                key={`${page.key}:${ceo ? editRole : ''}`}
-                k={page.key}
-                cat={cat}
-                title={ceo ? `${page.title} (${ROLES.find((r) => r.id === editRole)?.label})` : page.title}
-                href={page.href}
-                onLoaded={() => setCat(readKpiCatalog())}
-                editRole={ceo ? editRole : null}
-              />
+      <div className="st">
+        <nav className="st-nav" aria-label="Mục cài đặt">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" className={cur === t.id ? 'on' : ''} aria-current={cur === t.id ? 'page' : undefined} onClick={() => open(t.id)}>
+              {t.label}
+            </button>
+          ))}
+          {!tp && <Link href="/poscake" className="st-nav-link">Nguồn dữ liệu ↗</Link>}
+        </nav>
+
+        <section className="st-main">
+          <header className="st-head">
+            <div>
+              <h2>{head[cur].title}</h2>
+              <p>{head[cur].sub}</p>
             </div>
-          </div>
-        ) : (
-          <p className="page-sub">Tài khoản chưa được giao kênh nào.</p>
-        )}
-      </Card>
-      {enabled && user && <PasswordCard />}
-      {!enabled && (
-        <Card title="Tài khoản và phân quyền" sub="Chưa bật">
-          <p className="page-sub" style={{ margin: 0 }}>
-            Để bật đăng nhập theo vai trò, nối kho dữ liệu Upstash Redis vào project trên Vercel (Storage → Upstash Redis → Connect), rồi deploy lại. Lần mở app đầu tiên sau đó sẽ hiện trang tạo tài khoản CEO.
-          </p>
-        </Card>
-      )}
-      {!tp && (
-        <Card title="Nguồn dữ liệu" sub="Tab Google Sheet của từng kênh, số dòng đọc được và lỗi nếu có">
-          <Link href="/poscake">Mở trang Nguồn dữ liệu →</Link>
-        </Card>
-      )}
+            {cur === 'chi-so' && ceo && (
+              <div className="seg" role="group" aria-label="Vai trò đang chỉnh">
+                {ROLES.map((r) => (
+                  <button key={r.id} type="button" className={editRole === r.id ? 'on' : ''} aria-pressed={editRole === r.id} onClick={() => setEditRole(r.id)}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </header>
+
+          {cur === 'chi-so' &&
+            (page ? (
+              <div className="set-grid">
+                <nav className="set-pages" aria-label="Chọn trang">
+                  {groups.map((g) => (
+                    <div key={g.group}>
+                      <span className="sub-head-l">{g.group}</span>
+                      {g.items.map((x) => (
+                        <button key={x.key} type="button" className={'set-page' + (page.key === x.key ? ' on' : '')} aria-pressed={page.key === x.key} onClick={() => setSel(x.key)}>
+                          {x.title}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </nav>
+                <div className="set-body">
+                  <Editor
+                    key={`${page.key}:${ceo ? editRole : ''}`}
+                    k={page.key}
+                    cat={cat}
+                    title={page.title}
+                    href={page.href}
+                    onLoaded={() => setCat(readKpiCatalog())}
+                    editRole={ceo ? editRole : null}
+                    note={ceo ? `vai trò ${ROLES.find((r) => r.id === editRole)?.label}` : undefined}
+                  />
+                </div>
+              </div>
+            ) : (
+              <p className="st-muted">Tài khoản chưa được giao kênh nào.</p>
+            ))}
+
+          {cur === 'tai-khoan' &&
+            (enabled ? (
+              <AccountCard />
+            ) : (
+              <div className="st-empty">
+                <p>Để mỗi người đăng nhập bằng tài khoản riêng và chỉ xem phần được giao:</p>
+                <ol>
+                  <li>Trên Vercel, mở Storage, chọn Upstash Redis và nối vào dự án.</li>
+                  <li>Deploy lại, rồi mở app để tạo tài khoản CEO đầu tiên.</li>
+                </ol>
+              </div>
+            ))}
+
+          {cur === 'mat-khau' && <PasswordCard />}
+        </section>
+      </div>
     </PageShell>
   );
 }
