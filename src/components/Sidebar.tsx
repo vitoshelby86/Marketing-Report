@@ -24,8 +24,6 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...p}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>;
     case 'paid':
       return <svg {...p}><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>;
-    case 'detail':
-      return <svg {...p}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>;
     case 'settings':
       return <svg {...p}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
     default:
@@ -44,7 +42,7 @@ type NavGroup = {
 export default function Sidebar() {
   const path = usePathname();
   const sp = useSearchParams();
-  const { company, platformMeta, channelLabel, dateSpan, rowStats } = useReportContext();
+  const { company, channelLabel, dateSpan, rowStats } = useReportContext();
 
   const preserved = ['company', 'platform', 'ch', 'r', 'f', 't', 'cmp']
     .filter((k) => sp.get(k))
@@ -79,21 +77,6 @@ export default function Sidebar() {
         ['/tiktok/gmv-max', 'TikTok quảng cáo (GMV Max)'],
         ['/tiktok/live', 'TikTok LIVE'],
         ['/shopee/quang-cao', 'Shopee quảng cáo'],
-      ],
-    },
-    {
-      id: 'detail',
-      label: 'Phân tích chi tiết',
-      icon: 'detail',
-      items: [
-        ['', 'Bản cũ · chỉ Facebook & YouTube Ads'],
-        ['/ban-hang', 'Kênh & bán hàng'],
-        ['/san-pham', 'Sản phẩm'],
-        ['/khach-hang', 'Khách hàng'],
-        ['/theo-page', platformMeta.pageLabel],
-        ['/theo-camp', 'Theo chiến dịch'],
-        ['/theo-quang-cao', 'Theo quảng cáo'],
-        ['/tang-truong', 'Tăng trưởng tháng'],
       ],
     },
   ];

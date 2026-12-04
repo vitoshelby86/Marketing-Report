@@ -119,14 +119,13 @@ function GoalCard({ f, mix, t, channel }: { f: { from: string; to: string; range
   const label0 = CHANNELS.find((c) => c.id === channel)?.label;
   const items: { channel: string; revenueTarget: number | null; budget: number | null }[] = (data.items || []).filter((x: any) => channel === 'all' || x.channel === label0);
   if (!data.found || !items.length) {
+    // Chưa có mục tiêu: chỉ một dòng nhắc gọn, không chiếm cả thẻ
     return (
-      <Card title={`Mục tiêu tháng ${label}`}>
-        <p className="goal-sub" style={{ margin: 0 }}>
-          {data.found
-            ? <>Tab {data.tab} (Sheet {data.where}) chưa có dòng cho tháng {label}.</>
-            : <>Chưa có mục tiêu. Thêm tab <b>Muc_tieu</b> vào một Google Sheet của các kênh, với các cột: Tháng (ví dụ 12/2026), Kênh (Tất cả, TikTok, Facebook, YouTube, Shopee), Mục tiêu doanh thu, Ngân sách quảng cáo.</>}
-        </p>
-      </Card>
+      <p className="goal-note">
+        {data.found
+          ? <>Mục tiêu {label}: tab {data.tab} (Sheet {data.where}) chưa có dòng cho tháng này.</>
+          : <>Chưa có mục tiêu tháng {label}. Thêm tab <b>Muc_tieu</b> (Tháng, Kênh, Mục tiêu doanh thu, Ngân sách quảng cáo) vào một Sheet kênh để theo dõi tiến độ.</>}
+      </p>
     );
   }
   const actualOf = (ch: string) => (ch === 'Tất cả' ? { rev: t.organicRevenue + t.paidRevenue, spend: t.paidSpend } : (() => { const r = mix.find((x) => x.channel === ch); return { rev: r?.total || 0, spend: r?.spend || 0 }; })());
@@ -539,7 +538,7 @@ function salesPoints(rows: any[], hasPrev: boolean): string[] {
   const rev = sumK(rows, 'revenue');
   if (orders > 0) {
     const top = topBy(rows, 'revenue');
-    if (top.length) out.push(top.length === 1 ? `Chỉ ${top[0].channel} có doanh thu đơn trong kỳ: ${int(rev)}₫ từ ${int(orders)} đơn.` : `${top[0].channel} mang về nhiều doanh thu đơn nhất: ${int(top[0].revenue)}₫ (${pct((top[0].revenue / rev) * 100, 0)} tổng).`);
+    if (top.length) out.push(top.length === 1 ? `Chỉ ${top[0].channel} có doanh thu đơn trong kỳ: ${int(rev)}₫ từ ${int(orders)} đơn không hủy.` : `${top[0].channel} mang về nhiều doanh thu đơn nhất: ${int(top[0].revenue)}₫ (${pct((top[0].revenue / rev) * 100, 0)} tổng).`);
     const cr = rows.filter((r) => r.orders > 0 && r.cancelRate != null).sort((a, b) => b.cancelRate - a.cancelRate);
     if (cr.length) out.push(`Tỉ lệ hủy cao nhất: ${cr[0].channel} (${pct(cr[0].cancelRate, 1)}, ${int(cr[0].cancelled)} đơn hủy).`);
     const mv = biggestMove(rows, 'orders', hasPrev);
@@ -571,10 +570,10 @@ export function SalesComparePage() {
               customKey="ov_sales"
               items={[
                 kd('Doanh thu đơn hàng', '₫', rv, vnd(rv), prv, { hero: true }),
-                kd('Số đơn', '#', od, num(od), pod),
-                kd('Giá trị đơn trung bình', '₫', ratio(rv, od - cc), vnd(ratio(rv, od - cc)), ratio(prv, pod != null && pcc != null ? pod - pcc : null), { note: 'Doanh thu / đơn không hủy' }),
+                kd('Số đơn', '#', od, num(od), pod, { note: 'Đơn không hủy' }),
+                kd('Giá trị đơn trung bình', '₫', ratio(rv, od), vnd(ratio(rv, od)), ratio(prv, pod), { note: 'Doanh thu / đơn không hủy' }),
                 kd('Đơn hủy', '#', cc, num(cc), pcc),
-                kd('Tỉ lệ hủy', '%', ratio(cc * 100, od), rate(ratio(cc * 100, od)), ratio(pcc != null ? pcc * 100 : null, pod)),
+                kd('Tỉ lệ hủy', '%', ratio(cc * 100, od + cc), rate(ratio(cc * 100, od + cc)), ratio(pcc != null ? pcc * 100 : null, pod != null && pcc != null ? pod + pcc : null), { note: 'Đơn hủy / tổng đơn (kể cả hủy)' }),
               ]}
             />
           )}

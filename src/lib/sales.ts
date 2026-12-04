@@ -6,6 +6,7 @@ export interface SalesQuery { from?: string; to?: string; cmp?: string }
 
 export interface SalesRow {
   channel: string;
+  /** Đơn không hủy */
   orders: number;
   cancelled: number;
   revenue: number;
@@ -28,7 +29,6 @@ async function compute(q: SalesQuery) {
     buildSourceReport({ src: 'yt_orders', ...base }),
   ]);
   const ttDaily = (tt.daily || []) as { date: string; orders: number; valid: number; cancelled: number; amount: number }[];
-  const ttOrders = ttDaily.reduce((a, d) => a + d.orders, 0);
   const ttValid = ttDaily.reduce((a, d) => a + d.valid, 0);
   const ttCancel = ttDaily.reduce((a, d) => a + d.cancelled, 0);
   const ttRev = ttDaily.reduce((a, d) => a + d.amount, 0);
@@ -48,25 +48,29 @@ async function compute(q: SalesQuery) {
   const f = sheet(fb, 'revenue');
   const y = sheet(yt, 'revenue');
 
-  const row = (channel: string, x: { orders: number; cancelled: number; revenue: number; lastDate: string | null }, aovBase: number, href: string, source: string): SalesRow => ({
-    channel,
-    orders: x.orders,
-    cancelled: x.cancelled,
-    revenue: x.revenue,
-    aov: div(x.revenue, aovBase),
-    cancelRate: x.orders ? (x.cancelled / x.orders) * 100 : null,
-    lastDate: x.lastDate,
-    href,
-    source,
-  });
+  // orders = tổng đơn (kể cả hủy) từ nguồn; Số đơn hiển thị là đơn không hủy, đơn hủy tách riêng
+  const row = (channel: string, x: { orders: number; cancelled: number; revenue: number; lastDate: string | null }, href: string, source: string): SalesRow => {
+    const valid = Math.max(0, x.orders - x.cancelled);
+    return {
+      channel,
+      orders: valid,
+      cancelled: x.cancelled,
+      revenue: x.revenue,
+      aov: div(x.revenue, valid),
+      cancelRate: x.orders ? (x.cancelled / x.orders) * 100 : null,
+      lastDate: x.lastDate,
+      href,
+      source,
+    };
+  };
   const rows: SalesRow[] = [
-    row('TikTok', { orders: ttOrders, cancelled: ttCancel, revenue: ttRev, lastDate: (tt as any).lastDate || null }, ttValid, '/tiktok/don-hang', 'TikTok_Orders: tổng tiền khách trả của đơn không hủy'),
-    row('Shopee', s, s.orders - s.cancelled, '/shopee/don-hang', 'Shopee_Orders: tổng người mua thanh toán của đơn không hủy'),
-    row('Facebook', f, f.orders - f.cancelled, '/facebook/don-hang', 'Organic_Orders: cột revenue của đơn không hủy'),
-    row('YouTube', y, y.orders - y.cancelled, '/youtube/don-hang', 'YouTube_Orders: cột revenue của đơn không hủy'),
+    row('TikTok', { orders: ttValid + ttCancel, cancelled: ttCancel, revenue: ttRev, lastDate: (tt as any).lastDate || null }, '/tiktok/don-hang', 'TikTok_Orders: tổng tiền khách trả của đơn không hủy'),
+    row('Shopee', s, '/shopee/don-hang', 'Shopee_Orders: tổng người mua thanh toán của đơn không hủy'),
+    row('Facebook', f, '/facebook/don-hang', 'Organic_Orders: cột revenue của đơn không hủy'),
+    row('YouTube', y, '/youtube/don-hang', 'YouTube_Orders: cột revenue của đơn không hủy'),
   ];
 
-  // Theo ngày: số đơn và doanh thu cộng các kênh
+  // Theo ngày: số đơn không hủy và doanh thu (đơn không hủy) cộng các kênh
   const acc = new Map<string, { date: string; 'Số đơn': number; 'Doanh thu': number }>();
   const add = (date: string, orders: number, rev: number) => {
     if (!date) return;
@@ -75,11 +79,12 @@ async function compute(q: SalesQuery) {
     e['Doanh thu'] += rev || 0;
     acc.set(date, e);
   };
-  for (const d of ttDaily) add(d.date, d.orders, d.amount);
+  for (const d of ttDaily) add(d.date, d.valid, d.amount);
   const dayRev = (d: any, key: string) => (d.validSums || d.sums)?.[key] || 0;
-  for (const d of s.daily) add(d.date, d['Số đơn'] || 0, dayRev(d, 'tổng số tiền người mua thanh toán'));
-  for (const d of f.daily) add(d.date, d['Số đơn'] || 0, dayRev(d, 'revenue'));
-  for (const d of y.daily) add(d.date, d['Số đơn'] || 0, dayRev(d, 'revenue'));
+  const dayValid = (d: any) => Math.max(0, (d.cntOrders || 0) - (d.cntCancelled || 0));
+  for (const d of s.daily) add(d.date, dayValid(d), dayRev(d, 'tổng số tiền người mua thanh toán'));
+  for (const d of f.daily) add(d.date, dayValid(d), dayRev(d, 'revenue'));
+  for (const d of y.daily) add(d.date, dayValid(d), dayRev(d, 'revenue'));
   const daily = Array.from(acc.values()).sort((a, b) => a.date.localeCompare(b.date));
 
   return { rows, daily };

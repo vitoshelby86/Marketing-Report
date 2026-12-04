@@ -16,7 +16,7 @@ import { comparePeriod } from '@/lib/period';
 export type Filters = { from: string; to: string; cmp: 'prev' | 'yoy' | 'off'; range: string; qs: string };
 
 export const RANGES: [string, string][] = [
-  ['today', 'Hôm nay'], ['yesterday', 'Hôm qua'], ['7', '7 ngày qua'], ['14', '14 ngày qua'], ['28', '28 ngày qua'], ['30', '30 ngày qua'],
+  ['today', 'Ngày mới nhất'], ['yesterday', 'Ngày trước đó'], ['7', '7 ngày gần nhất'], ['14', '14 ngày gần nhất'], ['28', '28 ngày gần nhất'], ['30', '30 ngày gần nhất'],
   ['week', 'Tuần này'], ['lastweek', 'Tuần trước'], ['month', 'Tháng này'], ['lastmonth', 'Tháng trước'],
   ['quarter', 'Quý này'], ['lastquarter', 'Quý trước'], ['all', 'Tối đa'], ['custom', 'Tùy chọn…'],
 ];
@@ -30,6 +30,8 @@ const firstOfMonth = (iso: string, monthOffset = 0) => {
 /** Quy đổi lựa chọn khoảng thời gian ra từ ngày - đến ngày (giờ Việt Nam). Neo theo ngày dữ liệu mới nhất nếu có. */
 export function resolveRange(range: string, customFrom?: string | null, customTo?: string | null, anchor?: string, minBound?: string) {
   const today = anchor || todayVN(), yesterday = addDays(today, -1);
+  // Khoảng N ngày kết thúc ở ngày dữ liệu mới nhất; chưa biết ngày đó thì kết thúc hôm qua (hôm nay thường chưa đủ số)
+  const lastFull = anchor ? today : yesterday;
   // Tuần bắt đầu từ Thứ Hai
   const dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const weekStart = addDays(today, -dow);
@@ -41,7 +43,7 @@ export function resolveRange(range: string, customFrom?: string | null, customTo
   switch (range) {
     case 'today': return { from: today, to: today };
     case 'yesterday': return { from: yesterday, to: yesterday };
-    case '7': case '14': case '28': case '30': return { from: addDays(yesterday, -(Number(range) - 1)), to: yesterday };
+    case '7': case '14': case '28': case '30': return { from: addDays(lastFull, -(Number(range) - 1)), to: lastFull };
     case 'week': return { from: weekStart, to: today };
     case 'lastweek': return { from: addDays(weekStart, -7), to: addDays(weekStart, -1) };
     case 'month': return { from: firstOfMonth(today), to: today };
@@ -49,8 +51,8 @@ export function resolveRange(range: string, customFrom?: string | null, customTo
     case 'quarter': return { from: qStart(today), to: today };
     case 'lastquarter': return { from: qStart(today, -1), to: addDays(qStart(today), -1) };
     case 'all': return { from: minBound || '2000-01-01', to: anchor || '2099-12-31' };
-    case 'custom': return { from: customFrom || addDays(yesterday, -29), to: customTo || yesterday };
-    default: return { from: addDays(yesterday, -29), to: yesterday };
+    case 'custom': return { from: customFrom || addDays(lastFull, -29), to: customTo || lastFull };
+    default: return { from: addDays(lastFull, -29), to: lastFull };
   }
 }
 

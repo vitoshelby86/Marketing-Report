@@ -3,7 +3,7 @@ import { FACEBOOK_SHEET_ID, SHOPEE_SHEET_ID, TIKTOK_SHEET_ID, YOUTUBE_SHEET_ID, 
 
 /**
  * Mục tiêu doanh thu và ngân sách quảng cáo theo tháng, theo kênh.
- * Đọc từ tab "Muc_tieu" đặt trong bất kỳ Google Sheet nào của các nền tảng (tìm lần lượt TikTok, Facebook, YouTube, Shopee).
+ * Đọc từ tab "Muc_tieu" đặt trong bất kỳ Google Sheet nào của các nền tảng (đọc song song, ưu tiên TikTok, Facebook, YouTube, Shopee).
  * Cột: Tháng | Kênh | Mục tiêu doanh thu | Ngân sách quảng cáo. Kênh "Tất cả" là mục tiêu chung của công ty.
  */
 export const TARGET_TAB_NAMES = ['Muc_tieu', 'Mục tiêu', 'Muc tieu'];
@@ -55,11 +55,13 @@ const TTL = 5 * 60 * 1000;
 export async function loadTargets(refresh = false): Promise<TargetData> {
   if (!refresh && cache && Date.now() - cache.ts < TTL) return cache.data;
   const empty: TargetData = { found: false, where: null, tab: null, sheetUrl: null, rows: [], warnings: [] };
+  // Đọc danh sách tab của các Sheet song song, rồi lấy Sheet đầu tiên (theo thứ tự ưu tiên) có tab mục tiêu
+  const tabLists = await Promise.all(SHEETS.map(([, id]) => listSheetTabs(id)));
   let data = empty;
-  for (const [name, id] of SHEETS) {
-    const tabs = await listSheetTabs(id);
+  for (let i = 0; i < SHEETS.length; i++) {
+    const [name, id] = SHEETS[i];
     // Không đọc được danh sách tab thì bỏ qua, vì gviz trả về tab đầu tiên khi tên tab không có
-    const tab = tabs?.find((t) => TARGET_TAB_NAMES.some((n) => n.toLowerCase() === t.trim().toLowerCase()));
+    const tab = tabLists[i]?.find((t) => TARGET_TAB_NAMES.some((n) => n.toLowerCase() === t.trim().toLowerCase()));
     if (!tab) continue;
     const csv = await fetchSheetCsvOptional(id, tab);
     const rows: TargetRow[] = [];

@@ -41,7 +41,6 @@ export interface PaidRow {
 
 const div = (a: number | null, b: number | null) => (a != null && b ? a / b : null);
 const pick = (list: Metric[], label: string) => list.find((m) => m.label.startsWith(label))?.value || 0;
-const inRange = (d: string, q: ChannelQuery) => !q.from || q.from <= '2000-01-02' || (!!d && d >= q.from && (!q.to || d <= q.to));
 
 type DayAcc = Map<string, Record<string, number>>;
 function addDay(acc: DayAcc, date: string, key: string, v: number) {
@@ -70,8 +69,12 @@ async function collect(q: ChannelQuery) {
   ]);
   const T = (r: any) => (r && 'totals' in r ? (r.totals as Record<string, number>) : {});
   const D = (r: any) => (r && 'daily' in r ? (r.daily as any[]) : []);
-  const videos = ds.tiktokVideos.filter((v) => inRange(v.published, q));
-  return { fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spLive, spOrd, ttGmv, ttOrd, videos, ds, T, D };
+  // Tab video là số cộng dồn cho cả khoảng xuất (không có số theo ngày): chỉ tính khi kỳ xem bao trọn khoảng đó
+  const vr = ds.tiktokVideoRange;
+  const isAll = !q.from || q.from <= '2000-01-02';
+  const videosCovered = isAll || (!!vr && q.from! <= vr.from && (!q.to || q.to >= vr.to));
+  const videos = videosCovered ? ds.tiktokVideos : null;
+  return { fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spLive, spOrd, ttGmv, ttOrd, videos, videosCovered, ds, T, D };
 }
 
 async function compute(q: ChannelQuery) {
@@ -81,7 +84,9 @@ async function compute(q: ChannelQuery) {
   const fbI = T(c.fbIns), fbO = T(c.fbOrd), ytI = T(c.ytIns), ytO = T(c.ytOrd), spL = T(c.spLive);
   const fbA = T(c.fbAds), ytA = T(c.ytAds), spA = T(c.spAds);
   const fx = c.ttGmv.fx;
-  const vSum = (k: keyof (typeof c.videos)[number]) => c.videos.reduce((a, v) => a + (Number(v[k]) || 0), 0);
+  const vids = c.videos;
+  const vSum = (k: keyof NonNullable<typeof vids>[number]) => (vids ? vids.reduce((a, v) => a + (Number(v[k]) || 0), 0) : null);
+  const vAdd = (...xs: (number | null)[]) => (xs.some((x) => x == null) ? null : xs.reduce<number>((a, x) => a + (x as number), 0));
 
   // TikTok Organic chỉ lấy tab TikTok_Organic_Insights (video); LIVE, GMV Max, đơn và tài chính thuộc Paid Media
   const ttViews = vSum('views');
@@ -112,11 +117,11 @@ async function compute(q: ChannelQuery) {
     {
       channel: 'TikTok',
       views: ttViews,
-      engagement: vSum('likes') + vSum('comments') + vSum('shares'),
+      engagement: vAdd(vSum('likes'), vSum('comments'), vSum('shares')),
       followers: vSum('new_followers'),
       orders: ttOrders,
       revenue: ttRevenue,
-      source: 'Tab TikTok_Organic_Insights (video, lọc theo ngày đăng): lượt xem, thích + bình luận + chia sẻ, follow mới, đơn SKU, GMV',
+      source: 'Tab TikTok_Organic_Insights: lượt xem, thích + bình luận + chia sẻ, follow mới, đơn SKU, GMV · số cộng dồn cả khoảng xuất, chỉ hiện khi kỳ xem bao trọn khoảng đó',
       href: '/video-organic',
     },
     {
@@ -236,7 +241,12 @@ async function compute(q: ChannelQuery) {
 
   const notes: string[] = [];
   if (on('TikTok') && c.ttGmv.fxNote) notes.push(`Chi phí và doanh thu GMV Max (USD) quy đổi sang VND: ${c.ttGmv.fxNote}.`);
-  if (on('TikTok') && c.ds.tiktokVideoRange) notes.push(`Số liệu video TikTok là cộng dồn của tab TikTok_Organic_Insights (${c.ds.tiktokVideoRange.from} → ${c.ds.tiktokVideoRange.to}); bộ lọc ngày áp theo ngày đăng video.`);
+  const vr = c.ds.tiktokVideoRange;
+  if (on('TikTok') && vr) {
+    notes.push(c.videosCovered
+      ? `Số liệu video TikTok là cộng dồn của tab TikTok_Organic_Insights cho khoảng ${vr.from} → ${vr.to}.`
+      : `Video TikTok để trống ("—") vì tab TikTok_Organic_Insights chỉ có số cộng dồn cho khoảng ${vr.from} → ${vr.to}, không chia theo ngày. Chọn kỳ bao trọn khoảng này (hoặc "Tất cả") để xem.`);
+  }
   if (on('TikTok') || on('Shopee')) notes.push('Doanh thu Organic của TikTok là GMV video (tab TikTok_Organic_Insights), của Shopee là GMV Live & Video; doanh thu đơn của sàn (mọi nguồn) xem ở bảng đối chiếu. Video TikTok không có số theo ngày nên không nằm trong biểu đồ theo ngày.');
 
   return { organic, paid, shop, mix, daily, totals, fx, notes, tiktokError: c.ds.tiktokError || null };
