@@ -39,6 +39,8 @@ export interface SourceSpec {
   dateCols: string[];
   idCol?: string;
   statusCol?: string;
+  /** Chỉ giữ các dòng có cột này bằng giá trị (ví dụ file Income: chỉ dòng "Order") */
+  rowFilter?: { col: string; value: string };
   metrics: MetricSpec[];
   derived?: DerivedSpec[];
   dims: { col: string; label: string }[];
@@ -228,33 +230,36 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
     platform: 'Shopee',
     title: 'Quảng cáo Shopee',
     crumbs: ['Shopee', 'Quảng cáo'],
-    dateCols: ['date'],
+    // File Marketing của Shopee là tổng cả tháng, không có cột ngày: script nhập thêm "Ngày báo cáo" (ngày đầu kỳ)
+    dateCols: ['ngày báo cáo', 'date'],
+    // File có dòng "Chiến dịch" và dòng "Sản phẩm" nằm trong chiến dịch; cộng cả hai sẽ gấp đôi
+    rowFilter: { col: 'cấp', value: 'Sản phẩm' },
     metrics: [
-      { col: 'cost (vnd)', label: 'Chi phí', fmt: 'vnd', group: 'Chi phí & phân phối', kpi: true },
-      { col: 'impressions', label: 'Lượt hiển thị', fmt: 'int', group: 'Chi phí & phân phối', kpi: true },
-      { col: 'clicks', label: 'Lượt nhấp', fmt: 'int', group: 'Chi phí & phân phối' },
-      { col: 'direct conversions', label: 'Chuyển đổi trực tiếp', fmt: 'int', group: 'Chuyển đổi' },
-      { col: 'broad conversions', label: 'Chuyển đổi (rộng)', fmt: 'int', group: 'Chuyển đổi', kpi: true },
-      { col: 'direct items sold', label: 'Sản phẩm bán trực tiếp', fmt: 'int', group: 'Chuyển đổi' },
-      { col: 'broad items sold', label: 'Sản phẩm bán (rộng)', fmt: 'int', group: 'Chuyển đổi' },
-      { col: 'direct gmv (vnd)', label: 'GMV trực tiếp', fmt: 'vnd', group: 'Doanh thu' },
-      { col: 'broad gmv (vnd)', label: 'GMV (rộng)', fmt: 'vnd', group: 'Doanh thu', kpi: true },
+      { col: 'chi phí', label: 'Chi phí', fmt: 'vnd', group: 'Chi phí & phân phối', kpi: true },
+      { col: 'số lượt xem', label: 'Lượt hiển thị', fmt: 'int', group: 'Chi phí & phân phối', kpi: true },
+      { col: 'số lượt click', label: 'Lượt nhấp', fmt: 'int', group: 'Chi phí & phân phối' },
+      { col: 'lượt chuyển đổi trực tiếp', label: 'Chuyển đổi trực tiếp', fmt: 'int', group: 'Chuyển đổi' },
+      { col: 'lượt chuyển đổi', label: 'Chuyển đổi (rộng)', fmt: 'int', group: 'Chuyển đổi', kpi: true },
+      { col: 'sản phẩm đã bán trực tiếp', label: 'Sản phẩm bán trực tiếp', fmt: 'int', group: 'Chuyển đổi' },
+      { col: 'sản phẩm đã bán', label: 'Sản phẩm bán (rộng)', fmt: 'int', group: 'Chuyển đổi' },
+      { col: 'doanh số trực tiếp', label: 'GMV trực tiếp', fmt: 'vnd', group: 'Doanh thu' },
+      { col: 'doanh số', label: 'GMV (rộng)', fmt: 'vnd', group: 'Doanh thu', kpi: true },
     ],
     derived: [
-      { label: 'CTR', fmt: 'pct', group: 'Chi phí & phân phối', calc: (s) => d(s('clicks'), s('impressions')) * 100 },
-      { label: 'CPC', fmt: 'vnd', group: 'Chi phí & phân phối', calc: (s) => d(s('cost (vnd)'), s('clicks')) },
-      { label: 'ROI (GMV rộng / chi phí)', fmt: 'dec', group: 'Doanh thu', kpi: true, calc: (s) => d(s('broad gmv (vnd)'), s('cost (vnd)')) },
-      { label: 'ROI trực tiếp', fmt: 'dec', group: 'Doanh thu', calc: (s) => d(s('direct gmv (vnd)'), s('cost (vnd)')) },
-      { label: 'ACOS (chi phí / GMV rộng)', fmt: 'pct', group: 'Doanh thu', kpi: true, calc: (s) => d(s('cost (vnd)'), s('broad gmv (vnd)')) * 100 },
-      { label: 'Tỉ lệ chuyển đổi (rộng / nhấp)', fmt: 'pct', group: 'Chuyển đổi', calc: (s) => d(s('broad conversions'), s('clicks')) * 100 },
-      { label: 'Chi phí / chuyển đổi', fmt: 'vnd', group: 'Chuyển đổi', calc: (s) => d(s('cost (vnd)'), s('broad conversions')) },
+      { label: 'CTR', fmt: 'pct', group: 'Chi phí & phân phối', calc: (s) => d(s('số lượt click'), s('số lượt xem')) * 100 },
+      { label: 'CPC', fmt: 'vnd', group: 'Chi phí & phân phối', calc: (s) => d(s('chi phí'), s('số lượt click')) },
+      { label: 'ROI (GMV rộng / chi phí)', fmt: 'dec', group: 'Doanh thu', kpi: true, calc: (s) => d(s('doanh số'), s('chi phí')) },
+      { label: 'ROI trực tiếp', fmt: 'dec', group: 'Doanh thu', calc: (s) => d(s('doanh số trực tiếp'), s('chi phí')) },
+      { label: 'ACOS (chi phí / GMV rộng)', fmt: 'pct', group: 'Doanh thu', kpi: true, calc: (s) => d(s('chi phí'), s('doanh số')) * 100 },
+      { label: 'Tỷ lệ chuyển đổi (rộng / nhấp)', fmt: 'pct', group: 'Chuyển đổi', calc: (s) => d(s('lượt chuyển đổi'), s('số lượt click')) * 100 },
+      { label: 'Chi phí / chuyển đổi', fmt: 'vnd', group: 'Chuyển đổi', calc: (s) => d(s('chi phí'), s('lượt chuyển đổi')) },
     ],
     dims: [
-      { col: 'ad type', label: 'Loại quảng cáo' },
-      { col: 'campaign / product name', label: 'Chiến dịch / sản phẩm' },
-      { col: 'product id / sku', label: 'SKU' },
-      { col: 'placement', label: 'Vị trí' },
-      { col: 'shop name', label: 'Shop' },
+      { col: 'chiến dịch (nhóm)', label: 'Chiến dịch' },
+      { col: 'chiến dịch / tên sản phẩm', label: 'Sản phẩm' },
+      { col: 'mã sản phẩm', label: 'Mã sản phẩm' },
+      { col: 'loại dịch vụ hiển thị', label: 'Loại dịch vụ hiển thị' },
+      { col: 'trạng thái', label: 'Trạng thái chiến dịch' },
     ],
   },
   sp_orders: {
@@ -266,32 +271,33 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
     idCol: 'mã đơn hàng',
     statusCol: 'trạng thái đơn hàng',
     metrics: [
-      { col: 'tổng số tiền người mua thanh toán', label: 'Người mua thanh toán', fmt: 'vnd', group: 'Doanh số', kpi: true, orderLevel: true },
-      { col: 'tổng giá bán (vnd)', label: 'Tổng giá bán', fmt: 'vnd', group: 'Doanh số', kpi: true },
+      { col: 'tổng giá trị đơn hàng (vnd)', label: 'Người mua thanh toán', fmt: 'vnd', group: 'Doanh số', kpi: true, orderLevel: true },
       { col: 'số lượng', label: 'Số lượng sản phẩm', fmt: 'int', group: 'Doanh số', kpi: true },
-      { col: 'trợ giá từ shopee', label: 'Trợ giá từ Shopee', fmt: 'vnd', group: 'Giảm giá' },
+      { col: 'tổng số tiền được người bán trợ giá', label: 'Người bán trợ giá', fmt: 'vnd', group: 'Giảm giá' },
+      { col: 'được shopee trợ giá', label: 'Shopee trợ giá', fmt: 'vnd', group: 'Giảm giá' },
       { col: 'mã giảm giá của shop', label: 'Mã giảm giá của Shop', fmt: 'vnd', group: 'Giảm giá', orderLevel: true },
+      { col: 'mã giảm giá của shopee', label: 'Mã giảm giá của Shopee', fmt: 'vnd', group: 'Giảm giá', orderLevel: true },
       { col: 'phí vận chuyển (dự kiến)', label: 'Phí vận chuyển (dự kiến)', fmt: 'vnd', group: 'Phí', orderLevel: true },
       { col: 'phí cố định', label: 'Phí cố định', fmt: 'vnd', group: 'Phí', orderLevel: true },
       { col: 'phí dịch vụ', label: 'Phí dịch vụ', fmt: 'vnd', group: 'Phí', orderLevel: true },
-      { col: 'phí thanh toán', label: 'Phí thanh toán', fmt: 'vnd', group: 'Phí', orderLevel: true },
+      { col: 'phí xử lý giao dịch', label: 'Phí xử lý giao dịch', fmt: 'vnd', group: 'Phí', orderLevel: true },
     ],
     derived: [
       { label: 'Số đơn', fmt: 'int', group: 'Đơn hàng', kpi: true, calc: (_s, x) => x.orders },
-      { label: 'AOV (người mua thanh toán / đơn)', fmt: 'vnd', group: 'Đơn hàng', kpi: true, calc: (s, x) => d(s('tổng số tiền người mua thanh toán'), x.orders) },
+      { label: 'AOV (người mua thanh toán / đơn)', fmt: 'vnd', group: 'Đơn hàng', kpi: true, calc: (s, x) => d(s('tổng giá trị đơn hàng (vnd)'), x.orders) },
       { label: 'Đơn hủy', fmt: 'int', group: 'Đơn hàng', calc: (_s, x) => x.cancelled },
-      { label: 'Tỉ lệ hủy', fmt: 'pct', group: 'Đơn hàng', calc: (_s, x) => d(x.cancelled, x.orders) * 100 },
-      { label: 'Tổng phí sàn (cố định + dịch vụ + thanh toán)', fmt: 'vnd', group: 'Phí', calc: (s) => s('phí cố định') + s('phí dịch vụ') + s('phí thanh toán') },
-      { label: 'Phí sàn / tổng giá bán', fmt: 'pct', group: 'Phí', calc: (s) => d(s('phí cố định') + s('phí dịch vụ') + s('phí thanh toán'), s('tổng giá bán (vnd)')) * 100 },
+      { label: 'Tỷ lệ hủy', fmt: 'pct', group: 'Đơn hàng', calc: (_s, x) => d(x.cancelled, x.orders) * 100 },
+      { label: 'Tổng phí sàn (cố định + dịch vụ + xử lý giao dịch)', fmt: 'vnd', group: 'Phí', calc: (s) => s('phí cố định') + s('phí dịch vụ') + s('phí xử lý giao dịch') },
+      { label: 'Phí sàn / người mua thanh toán', fmt: 'pct', group: 'Phí', calc: (s) => d(s('phí cố định') + s('phí dịch vụ') + s('phí xử lý giao dịch'), s('tổng giá trị đơn hàng (vnd)')) * 100 },
     ],
     dims: [
-      { col: 'trạng thái đơn hàng', label: 'Trạng thái' },
       { col: 'lý do hủy', label: 'Lý do hủy' },
-      { col: 'nguồn đơn', label: 'Nguồn đơn' },
       { col: 'tên sản phẩm', label: 'Sản phẩm' },
       { col: 'sku sản phẩm', label: 'SKU' },
       { col: 'tên phân loại hàng', label: 'Phân loại' },
       { col: 'tỉnh/thành phố', label: 'Tỉnh / thành' },
+      { col: 'phương thức thanh toán', label: 'Phương thức thanh toán' },
+      { col: 'đơn vị vận chuyển', label: 'Đơn vị vận chuyển' },
     ],
   },
   sp_live: {
@@ -330,26 +336,36 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
     crumbs: ['Shopee', 'Tài chính'],
     dateCols: ['ngày hoàn thành thanh toán', 'ngày đặt hàng'],
     idCol: 'mã đơn hàng',
+    // File Income có 2 loại dòng: "Order" (tổng đơn) và "Sku" (chi tiết); cộng cả hai sẽ gấp đôi
+    rowFilter: { col: 'đơn hàng / sản phẩm', value: 'Order' },
     metrics: [
-      { col: 'tổng tiền quyết toán về ví (vnd)', label: 'Quyết toán về ví', fmt: 'vnd', group: 'Quyết toán', kpi: true },
-      { col: 'tổng tiền sản phẩm (vnd)', label: 'Tổng tiền sản phẩm', fmt: 'vnd', group: 'Quyết toán', kpi: true },
-      { col: 'trợ giá shopee', label: 'Trợ giá Shopee', fmt: 'vnd', group: 'Giảm giá' },
-      { col: 'mã giảm giá shop', label: 'Mã giảm giá Shop', fmt: 'vnd', group: 'Giảm giá' },
+      { col: 'tổng tiền đã thanh toán', label: 'Quyết toán về ví', fmt: 'vnd', group: 'Quyết toán', kpi: true },
+      { col: 'giá sản phẩm', label: 'Giá sản phẩm', fmt: 'vnd', group: 'Quyết toán', kpi: true },
+      { col: 'số tiền hoàn lại', label: 'Số tiền hoàn lại', fmt: 'vnd', group: 'Quyết toán' },
+      { col: 'mã ưu đãi do người bán chịu', label: 'Mã ưu đãi do Người Bán chịu', fmt: 'vnd', group: 'Giảm giá' },
+      { col: 'mã ưu đãi đồng tài trợ do người bán chịu', label: 'Mã ưu đãi đồng tài trợ do Người Bán chịu', fmt: 'vnd', group: 'Giảm giá' },
       { col: 'phí vận chuyển người mua trả', label: 'Phí vận chuyển người mua trả', fmt: 'vnd', group: 'Vận chuyển' },
       { col: 'phí vận chuyển thực tế', label: 'Phí vận chuyển thực tế', fmt: 'vnd', group: 'Vận chuyển' },
+      { col: 'phí vận chuyển được trợ giá từ shopee', label: 'Phí vận chuyển được Shopee trợ giá', fmt: 'vnd', group: 'Vận chuyển' },
       { col: 'phí cố định', label: 'Phí cố định', fmt: 'vnd', group: 'Phí sàn' },
       { col: 'phí dịch vụ', label: 'Phí dịch vụ', fmt: 'vnd', group: 'Phí sàn' },
-      { col: 'phí thanh toán', label: 'Phí thanh toán', fmt: 'vnd', group: 'Phí sàn' },
-      { col: 'hoa hồng tiếp thị liên kết', label: 'Hoa hồng tiếp thị liên kết', fmt: 'vnd', group: 'Phí sàn' },
+      { col: 'phí xử lý giao dịch', label: 'Phí xử lý giao dịch', fmt: 'vnd', group: 'Phí sàn' },
+      { col: 'phí hoa hồng tiếp thị liên kết', label: 'Hoa hồng tiếp thị liên kết', fmt: 'vnd', group: 'Phí sàn' },
+      { col: 'phí dịch vụ piship', label: 'Phí dịch vụ PiShip', fmt: 'vnd', group: 'Phí sàn' },
+      { col: 'phí dvht nạp tiền tự động (từ doanh thu đơn hàng)', label: 'Phí DVHT nạp tiền tự động', fmt: 'vnd', group: 'Phí sàn' },
     ],
     derived: [
       { label: 'Số đơn quyết toán', fmt: 'int', group: 'Quyết toán', kpi: true, calc: (_s, x) => x.orders },
-      { label: 'Tổng phí sàn', fmt: 'vnd', group: 'Phí sàn', kpi: true, calc: (s) => s('phí cố định') + s('phí dịch vụ') + s('phí thanh toán') + s('hoa hồng tiếp thị liên kết') },
-      { label: 'Phí sàn / tiền sản phẩm', fmt: 'pct', group: 'Phí sàn', kpi: true, calc: (s) => d(Math.abs(s('phí cố định') + s('phí dịch vụ') + s('phí thanh toán') + s('hoa hồng tiếp thị liên kết')), s('tổng tiền sản phẩm (vnd)')) * 100 },
-      { label: 'Quyết toán / tiền sản phẩm', fmt: 'pct', group: 'Quyết toán', calc: (s) => d(s('tổng tiền quyết toán về ví (vnd)'), s('tổng tiền sản phẩm (vnd)')) * 100 },
-      { label: 'Chênh lệch phí vận chuyển (thực tế - người mua trả)', fmt: 'vnd', group: 'Vận chuyển', calc: (s) => s('phí vận chuyển thực tế') - s('phí vận chuyển người mua trả') },
+      { label: 'Tổng phí sàn', fmt: 'vnd', group: 'Phí sàn', kpi: true, calc: (s) => s('phí cố định') + s('phí dịch vụ') + s('phí xử lý giao dịch') + s('phí hoa hồng tiếp thị liên kết') + s('phí dịch vụ piship') + s('phí dvht nạp tiền tự động (từ doanh thu đơn hàng)') },
+      { label: 'Phí sàn / giá sản phẩm', fmt: 'pct', group: 'Phí sàn', kpi: true, calc: (s) => d(Math.abs(s('phí cố định') + s('phí dịch vụ') + s('phí xử lý giao dịch') + s('phí hoa hồng tiếp thị liên kết') + s('phí dịch vụ piship') + s('phí dvht nạp tiền tự động (từ doanh thu đơn hàng)')), s('giá sản phẩm')) * 100 },
+      { label: 'Quyết toán / giá sản phẩm', fmt: 'pct', group: 'Quyết toán', calc: (s) => d(s('tổng tiền đã thanh toán'), s('giá sản phẩm')) * 100 },
+      { label: 'Chênh lệch phí vận chuyển (thực tế - người mua trả)', fmt: 'vnd', group: 'Vận chuyển', calc: (s) => s('phí vận chuyển thực tế') + s('phí vận chuyển người mua trả') },
     ],
-    dims: [{ col: 'loại giao dịch', label: 'Loại giao dịch' }],
+    dims: [
+      { col: 'phân loại', label: 'Phân loại' },
+      { col: 'phương thức thanh toán', label: 'Phương thức thanh toán' },
+      { col: 'đơn vị vận chuyển', label: 'Đơn vị vận chuyển' },
+    ],
   },
 };
 
@@ -371,7 +387,13 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
   if (!spec) return { error: 'Nguồn không hợp lệ' };
   const ds = await loadDataset(null, null, null, q.refresh);
   const src = PLATFORM_SOURCES[q.src];
-  const all = ds.raw[q.src] || [];
+  const rawAll = ds.raw[q.src] || [];
+  const all = (() => {
+    const f = spec.rowFilter;
+    if (!f || !rawAll.length) return rawAll;
+    const k = resolver(rawAll[0])(f.col);
+    return k ? rawAll.filter((r) => normKey(String(r[k] || '')) === normKey(f.value)) : rawAll;
+  })();
   const meta = {
     key: spec.key,
     title: spec.title,

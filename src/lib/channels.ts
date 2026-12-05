@@ -150,7 +150,7 @@ async function compute(q: ChannelQuery) {
     { channel: 'Facebook', spend: fbA['amount spent (vnd)'] || 0, impressions: fbA['impressions'] || 0, clicks: fbA['clicks (all)'] || 0, conversions: fbA['purchases'] || 0, revenue: fbA['purchase conversion value'] || 0, source: 'Facebook_Ads: chi tiêu, hiển thị, lượt nhấp (tất cả), lượt mua, giá trị chuyển đổi', href: '/facebook/quang-cao' },
     { channel: 'YouTube', spend: ytA['cost'] || 0, impressions: ytA['impressions'] || 0, clicks: ytA['clicks'] || 0, conversions: ytA['conversions'] || 0, revenue: ytA['conv. value'] || 0, source: 'YouTube_Ads: cost, impressions, clicks, conversions, conv. value', href: '/youtube/quang-cao' },
     { channel: 'TikTok', spend: ttCost, impressions: null, clicks: null, conversions: pick(c.ttGmv.kpis, 'Đơn hàng SKU'), revenue: ttRev, source: `Tab TikTok_Ads (GMV Max): chi phí, doanh thu gộp, đơn SKU, ROI = doanh thu gộp / chi phí${fx !== 1 ? ` · quy đổi USD × ${fx.toLocaleString('vi-VN')} (tỉ giá bán Vietcombank)` : ''} · tab không có hiển thị / lượt nhấp`, href: '/tiktok/gmv-max' },
-    { channel: 'Shopee', spend: spA['cost (vnd)'] || 0, impressions: spA['impressions'] || 0, clicks: spA['clicks'] || 0, conversions: spA['broad conversions'] || 0, revenue: spA['broad gmv (vnd)'] || 0, source: 'Shopee_Ads: chi phí, hiển thị, lượt nhấp, chuyển đổi rộng, GMV rộng', href: '/shopee/quang-cao' },
+    { channel: 'Shopee', spend: spA['chi phí'] || 0, impressions: spA['số lượt xem'] || 0, clicks: spA['số lượt click'] || 0, conversions: spA['lượt chuyển đổi'] || 0, revenue: spA['doanh số'] || 0, source: 'Shopee_Ads: chi phí, hiển thị, lượt nhấp, chuyển đổi rộng, GMV rộng', href: '/shopee/quang-cao' },
   ];
   const paidAll: PaidRow[] = paidRaw.map((r) => ({
     ...r,
@@ -186,8 +186,8 @@ async function compute(q: ChannelQuery) {
     addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['conv. value'] || 0, 'YouTube');
   }
   for (const d of on('Shopee') ? D(c.spAds) : []) {
-    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['cost (vnd)'] || 0, 'Shopee');
-    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['broad gmv (vnd)'] || 0, 'Shopee');
+    addDay(acc, d.date, 'Chi phí quảng cáo', d.sums?.['chi phí'] || 0, 'Shopee');
+    addDay(acc, d.date, 'Doanh thu quảng cáo', d.sums?.['doanh số'] || 0, 'Shopee');
   }
   for (const d of on('TikTok') ? (c.ttGmv.daily as any[]) : []) {
     addDay(acc, d.date, 'Chi phí quảng cáo', d.cost || 0, 'TikTok');

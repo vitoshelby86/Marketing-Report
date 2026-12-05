@@ -44,7 +44,7 @@ async function compute(q: SalesQuery) {
       daily: (ok ? r.daily : []) as any[],
     };
   };
-  const s = sheet(sp, 'tổng số tiền người mua thanh toán');
+  const s = sheet(sp, 'tổng giá trị đơn hàng (vnd)');
   const f = sheet(fb, 'revenue');
   const y = sheet(yt, 'revenue');
 
@@ -87,7 +87,7 @@ async function compute(q: SalesQuery) {
   for (const d of ok('TikTok') ? ttDaily : []) add(d.date, d.valid, d.amount, 'TikTok');
   const dayRev = (d: any, key: string) => (d.validSums || d.sums)?.[key] || 0;
   const dayValid = (d: any) => Math.max(0, (d.cntOrders || 0) - (d.cntCancelled || 0));
-  for (const d of ok('Shopee') ? s.daily : []) add(d.date, dayValid(d), dayRev(d, 'tổng số tiền người mua thanh toán'), 'Shopee');
+  for (const d of ok('Shopee') ? s.daily : []) add(d.date, dayValid(d), dayRev(d, 'tổng giá trị đơn hàng (vnd)'), 'Shopee');
   for (const d of ok('Facebook') ? f.daily : []) add(d.date, dayValid(d), dayRev(d, 'revenue'), 'Facebook');
   for (const d of ok('YouTube') ? y.daily : []) add(d.date, dayValid(d), dayRev(d, 'revenue'), 'YouTube');
   const daily = Array.from(acc.values()).sort((a, b) => a.date.localeCompare(b.date));
