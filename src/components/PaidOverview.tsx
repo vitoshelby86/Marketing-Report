@@ -68,6 +68,7 @@ export function PaidOverviewPage() {
   const [d1, setD1] = useState<'channel' | 'campaign'>('channel');
   const [d2, setD2] = useState<'revenue' | 'orders'>('revenue');
   const [d3, setD3] = useState<'acos' | 'roi'>('acos');
+  const [cum, setCum] = useState(true);
   const [topBy, setTopBy] = useState<'revenue' | 'spend' | 'roi'>('revenue');
 
   // Mục tiêu tháng: chỉ khi kỳ là đúng một tháng bắt đầu từ ngày 1
@@ -97,21 +98,61 @@ export function PaidOverviewPage() {
   const dayNow = month ? Number(f.to.slice(8)) : 0;
   const daysLeft = dim - dayNow;
   const live = f.range === 'month';
+  const revOf = (ch: string) => tItems.find((x) => x.channel === ch)?.revenueTarget || null;
+  const goalRev = allSelected && revOf('Tất cả') ? revOf('Tất cả') : chans.reduce((a, c) => a + (revOf(c) || 0), 0) || null;
+  const projRev = dayNow > 0 ? (rv / dayNow) * dim : 0;
+  const projSp = dayNow > 0 ? (sp / dayNow) * dim : 0;
+  const goalNote = (v: number, goal: number | null, lowerBetter = false) =>
+    goal ? (
+      <span className="pd-goal">Mục tiêu: {vnd(goal)}<span className="pd-track"><i className={lowerBetter && v > goal ? 'over' : ''} style={{ width: `${Math.min((v / goal) * 100, 100)}%` }} /></span>{pct((v / goal) * 100, 0)}</span>
+    ) : undefined;
+  const headline =
+    goalRev && month
+      ? `Doanh thu đang đạt ${pct((rv / goalRev) * 100, 1)} mục tiêu tháng.${live && dayNow > 0 ? ` Nếu giữ tốc độ hiện tại, dự báo cuối tháng đạt ${short(projRev)} (${pct((projRev / goalRev) * 100, 0)} mục tiêu).` : ''}`
+      : `Trong kỳ chi ${short(sp)}, doanh thu ${short(rv)}${sp ? `, ROI ${dec(rv / sp, 2)}` : ''}.`;
+  const goalRow = (name: string, used: number, goal: number, color: string, lower = false) => {
+    const pc = (used / goal) * 100;
+    return (
+      <li key={name}>
+        <span>{name}</span>
+        <span className="pd-track"><i className={lower && pc > 100 ? 'over' : ''} style={{ width: `${Math.min(pc, 100)}%`, background: lower && pc > 100 ? undefined : color }} /></span>
+        <b>{pct(pc, 1)}</b>
+        <small>{short(used)} / {short(goal)}</small>
+      </li>
+    );
+  };
+  const needRow = (name: string, used: number, goal: number | null, budget = false) => {
+    if (!goal) return null;
+    const remain = goal - used;
+    return (
+      <tr key={name}>
+        <td><b>{name}</b></td>
+        <td>{short(used)}</td>
+        <td className={remain < 0 ? 'neg' : ''}>{short(remain)}</td>
+        <td>{remain > 0 ? short(remain / daysLeft) : budget ? NA : '✓'}</td>
+        <td>{remain > 0 ? short((remain / daysLeft) * 7) : budget ? NA : '✓'}</td>
+      </tr>
+    );
+  };
+  const needMsgs: { bad: boolean; text: string }[] = [];
+  if (month && live && daysLeft > 0) {
+    if (goalRev && projRev < goalRev) {
+      const cur = dayNow > 0 ? rv / dayNow : 0;
+      const need = (goalRev - rv) / daysLeft;
+      needMsgs.push({ bad: true, text: `Tốc độ doanh thu hiện tại chưa đủ để đạt mục tiêu${cur > 0 ? ` nếu không tăng ~${pct((need / cur - 1) * 100, 0)} mỗi ngày` : ''}.` });
+    } else if (goalRev) needMsgs.push({ bad: false, text: 'Tốc độ doanh thu hiện tại đủ để đạt mục tiêu tháng.' });
+    if (goalBudget && projSp > goalBudget) needMsgs.push({ bad: true, text: `Chi phí dự kiến ${short(projSp)} vượt ngân sách ${short(goalBudget)}.` });
+  }
 
   const kpiItems = [
-    kd('Chi phí quảng cáo', '₫', sp, vnd, psp, {
-      hero: true,
-      note: goalBudget ? (
-        <span className="pd-goal">Mục tiêu ngân sách: {vnd(goalBudget)}<span className="pd-track"><i className={sp > goalBudget ? 'over' : ''} style={{ width: `${Math.min((sp / goalBudget) * 100, 100)}%` }} /></span>{pct((sp / goalBudget) * 100, 0)}</span>
-      ) : undefined,
-    }),
-    kd('Doanh thu từ quảng cáo', '₫', rv, vnd, prv),
-    kd('ROI', '×', ratio(rv, sp), times, ratio(prv, psp), { note: 'Doanh thu / chi phí' }),
-    kd('Chuyển đổi / đơn', '#', cv, num, pcv),
-    kd('Chi phí / chuyển đổi', '₫', ratio(sp, cv), vnd, ratio(psp, pcv)),
-    kd('Chi phí / doanh thu', '%', ratio(sp * 100, rv), rate, ratio(psp != null ? psp * 100 : null, prv)),
+    kd('Ngân sách Ads', '₫', sp, vnd, psp, { hero: true, note: goalNote(sp, goalBudget, true) }),
     kd('Số chiến dịch', '#', camps, num, pcamps, { note: 'Chiến dịch có chi tiêu trong kỳ' }),
-    kd('AOV (doanh thu / chuyển đổi)', '₫', ratio(rv, cv), vnd, ratio(prv, pcv)),
+    kd('Số đơn / chuyển đổi', '#', cv, num, pcv),
+    kd('AOV', '₫', ratio(rv, cv), vnd, ratio(prv, pcv), { note: 'Doanh thu / chuyển đổi' }),
+    kd('Doanh thu', '₫', rv, vnd, prv, { note: goalNote(rv, goalRev) }),
+    kd('Chi phí / chuyển đổi', '₫', ratio(sp, cv), vnd, ratio(psp, pcv)),
+    kd('CP / Doanh thu', '%', ratio(sp * 100, rv), rate, ratio(psp != null ? psp * 100 : null, prv)),
+    kd('ROAS', '×', ratio(rv, sp), times, ratio(prv, psp), { note: 'Doanh thu / chi phí' }),
   ];
   const kpiExtra = [
     kd('Lượt hiển thị', '◔', imp || null, num, pimp || null),
@@ -121,18 +162,40 @@ export function PaidOverviewPage() {
   ];
 
   // ---- Biểu đồ theo ngày: cộng các kênh đang chọn ----
+  const cumOn = cum && !!month && (tab === 'revenue' || tab === 'conv' || tab === 'spend');
   const chart = useMemo(() => {
     if (!data?.days?.length) return [];
     const S = data.series || {};
+    const sumAt = (k: string, i: number) => chans.reduce((a, c) => a + (S[c]?.[k]?.[i] || 0), 0);
+    if (cumOn) {
+      const key = tab === 'revenue' ? 'revenue' : tab === 'spend' ? 'spend' : 'conv';
+      const goal = tab === 'revenue' ? goalRev : tab === 'spend' ? goalBudget : null;
+      const byDay: Record<number, number> = {};
+      (data.days as string[]).forEach((d, i) => { byDay[Number(d.slice(8))] = sumAt(key, i); });
+      const last = Number((data.days as string[])[data.days.length - 1].slice(8));
+      let acc = 0;
+      const actual: number[] = [];
+      for (let d = 1; d <= Math.min(last, dim); d++) { acc += byDay[d] || 0; actual[d] = acc; }
+      const total = actual[Math.min(last, dim)] || 0;
+      const avg = last ? total / last : 0;
+      const out: Record<string, any>[] = [];
+      for (let d = 1; d <= dim; d++) {
+        const o: Record<string, any> = { label: `${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}` };
+        if (d <= last) o.v = actual[d];
+        if (goal) o.target = (goal * d) / dim;
+        if (d >= last && live) o.forecast = total + avg * (d - last);
+        out.push(o);
+      }
+      return out;
+    }
+    const val = (s: number, r: number, c: number) => (tab === 'revenue' ? r : tab === 'conv' ? c : tab === 'spend' ? s : tab === 'aov' ? (c ? r / c : 0) : s ? r / s : 0);
     return (data.days as string[]).map((d, i) => {
-      const sum = (k: string) => chans.reduce((a, c) => a + (S[c]?.[k]?.[i] || 0), 0);
-      const val = (s: number, r: number, c: number) => (tab === 'revenue' ? r : tab === 'conv' ? c : tab === 'spend' ? s : tab === 'aov' ? (c ? r / c : 0) : s ? r / s : 0);
-      const o: Record<string, any> = { label: d.slice(8, 10) + '/' + d.slice(5, 7), v: val(sum('spend'), sum('revenue'), sum('conv')) };
-      if (data.hasPrevDaily) o.pv = val(sum('pspend'), sum('prevenue'), sum('pconv'));
+      const o: Record<string, any> = { label: d.slice(8, 10) + '/' + d.slice(5, 7), v: val(sumAt('spend', i), sumAt('revenue', i), sumAt('conv', i)) };
+      if (data.hasPrevDaily) o.pv = val(sumAt('pspend', i), sumAt('prevenue', i), sumAt('pconv', i));
       if (tab === 'spend' && goalBudget && dim) o.target = goalBudget / dim;
       return o;
     });
-  }, [data, chans.join('|'), tab, goalBudget, dim]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, chans.join('|'), tab, goalBudget, goalRev, dim, cumOn, mm, live]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabFmt = (v: number) => (tab === 'conv' ? int(v) : tab === 'roi' ? dec(v, 2) : `${int(v)}₫`);
 
   // ---- Tỉ trọng ----
@@ -170,7 +233,7 @@ export function PaidOverviewPage() {
     const enrich = (x: any, camp: number) => ({ ...x, campaigns: camp, aov: ratio(x.revenue, x.conversions), acos: x.revenue ? (x.spend / x.revenue) * 100 : null, budgetPct: null });
     const budget = budgetOf(r.channel);
     const base = enrich(r, data?.campaignCount?.[r.channel] || 0);
-    return { ...base, budgetPct: budget ? (r.spend / budget) * 100 : null, trend: data?.series?.[r.channel]?.revenue, prev: r.prev ? enrich(r.prev, data?.prevCampaignCount?.[r.channel] || 0) : null };
+    return { ...base, budgetPct: budget ? (r.spend / budget) * 100 : null, revenuePct: revOf(r.channel) ? (r.revenue / (revOf(r.channel) as number)) * 100 : null, trend: data?.series?.[r.channel]?.revenue, prev: r.prev ? enrich(r.prev, data?.prevCampaignCount?.[r.channel] || 0) : null };
   });
   const tableTotal = totalRow(
     tableRows,
@@ -230,7 +293,7 @@ export function PaidOverviewPage() {
               <KpiGrid customKey="ov_paid" items={kpiItems} extra={kpiExtra} />
 
               <div className="pd-row a">
-                <Card title="Xu hướng quảng cáo theo ngày" sub={data.hasPrevDaily ? 'Nét đứt đỏ: kỳ so sánh' : undefined} right={<Seg value={tab} onChange={setTab} options={TREND_TABS as any} label="Chỉ số biểu đồ" />} className="ov-card">
+                <Card title="Doanh thu và chi phí theo ngày" sub={cumOn ? 'Lũy kế từ đầu tháng: thực tế, mục tiêu, dự báo' : data.hasPrevDaily ? 'Nét đứt đỏ: kỳ so sánh' : undefined} right={<div className="pd-tools">{month ? <Seg value={cum ? 'cum' : 'day'} onChange={(v) => setCum(v === 'cum')} options={[['cum', 'Lũy kế'], ['day', 'Theo ngày']]} label="Kiểu biểu đồ" /> : null}<Seg value={tab} onChange={setTab} options={TREND_TABS as any} label="Chỉ số biểu đồ" /></div>} className="ov-card pd-chartcard">
                   {chart.length > 1 ? (
                     <ResponsiveContainer width="100%" height={250}>
                       <LineChart data={chart} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
@@ -239,62 +302,42 @@ export function PaidOverviewPage() {
                         <YAxis tickFormatter={(v) => (tab === 'conv' || tab === 'roi' ? String(Math.round(v * 10) / 10) : short(v))} tick={{ fontSize: 11 }} width={54} axisLine={false} tickLine={false} />
                         <Tooltip formatter={(v: any) => tabFmt(Number(v))} labelFormatter={(l) => `Ngày ${l}`} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                         <Legend wrapperStyle={{ fontSize: 12 }} iconType="plainline" />
-                        <Line type="monotone" dataKey="v" name="Kỳ báo cáo" stroke="#15803d" strokeWidth={2} dot={false} isAnimationActive={false} />
-                        {data.hasPrevDaily && <Line type="monotone" dataKey="pv" name="Kỳ so sánh" stroke="#e11d48" strokeWidth={1.8} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
-                        {tab === 'spend' && goalBudget ? <Line type="monotone" dataKey="target" name="Ngân sách mục tiêu / ngày" stroke="#64748b" strokeWidth={1.6} strokeDasharray="2 4" dot={false} isAnimationActive={false} /> : null}
+                        <Line type="monotone" dataKey="v" name={cumOn ? 'Thực tế' : 'Kỳ báo cáo'} stroke="#15803d" strokeWidth={2.2} dot={false} isAnimationActive={false} connectNulls={false} />
+                        {data.hasPrevDaily && !cumOn && <Line type="monotone" dataKey="pv" name="Kỳ so sánh" stroke="#e11d48" strokeWidth={1.8} strokeDasharray="5 4" dot={false} isAnimationActive={false} />}
+                        {chart.some((c: any) => c.target != null) ? <Line type="monotone" dataKey="target" name={cumOn ? 'Mục tiêu' : 'Ngân sách mục tiêu / ngày'} stroke="#64748b" strokeWidth={1.6} strokeDasharray="5 4" dot={false} isAnimationActive={false} /> : null}
+                        {cumOn && live ? <Line type="monotone" dataKey="forecast" name="Dự báo" stroke="#22c55e" strokeWidth={1.8} strokeDasharray="2 3" dot={false} isAnimationActive={false} /> : null}
                       </LineChart>
                     </ResponsiveContainer>
                   ) : <p className="ov-empty">Chưa đủ số theo ngày trong kỳ.</p>}
                 </Card>
 
-                <Card title={month ? `Mục tiêu ngân sách tháng ${String(mm).padStart(2, '0')}/${yy}` : 'Mục tiêu ngân sách tháng'} className="ov-card">
+                <Card title={month ? `Tổng quan mục tiêu tháng ${String(mm).padStart(2, '0')}/${yy}` : 'Tổng quan mục tiêu tháng'} className="ov-card">
                   {!month ? <p className="ov-empty">Chọn một tháng (từ ngày 1) để xem tiến độ so với mục tiêu.</p>
                     : !tg ? <p className="ov-empty">Đang đọc mục tiêu…</p>
-                    : !tItems.some((x) => x.budget) ? <p className="ov-empty">Chưa có ngân sách tháng này. Thêm tab <b>Muc_tieu</b> (Tháng, Kênh, Mục tiêu doanh thu, Ngân sách quảng cáo) vào một Sheet kênh.</p>
+                    : !(goalRev || goalBudget) ? <p className="ov-empty">Chưa có mục tiêu tháng này. Thêm tab <b>Muc_tieu</b> (Tháng, Kênh, Mục tiêu doanh thu, Ngân sách quảng cáo) vào một Sheet kênh.</p>
                     : (
                       <>
                         <ul className="pd-goals">
-                          {['Tất cả', ...rowsAll.map((r) => r.channel)].filter((c) => budgetOf(c)).map((c) => {
-                            const used = c === 'Tất cả' ? sumK(rowsAll, 'spend') : rowsAll.find((r) => r.channel === c)?.spend || 0;
-                            const b = budgetOf(c)!;
-                            const pc = (used / b) * 100;
-                            return (
-                              <li key={c}>
-                                <span>{c === 'Tất cả' ? 'Toàn bộ kênh' : c}</span>
-                                <span className="pd-track"><i className={pc > 100 ? 'over' : ''} style={{ width: `${Math.min(pc, 100)}%`, background: c === 'Tất cả' ? undefined : channelColor(c, '#16a34a') }} /></span>
-                                <b>{pct(pc, 1)}</b>
-                                <small>{short(used)} / {short(b)}</small>
-                              </li>
-                            );
-                          })}
+                          {goalRev ? goalRow('Doanh thu', rv, goalRev, '#16a34a') : null}
+                          {goalBudget ? goalRow('Ngân sách Ads', sp, goalBudget, '#ea580c', true) : null}
                         </ul>
-                        {live && dayNow > 0 && goalBudget ? (
-                          <div className="pd-forecast"><span>Dự kiến chi hết tháng</span><b>{vnd((sp / dayNow) * dim)}</b><small>{(sp / dayNow) * dim > goalBudget ? 'Vượt' : 'Trong'} ngân sách {short(goalBudget)}</small></div>
+                        {goalRev && dayNow > 0 ? (
+                          <div className="pd-forecast"><span>Dự báo doanh thu đến hết tháng</span><b>{vnd(projRev)}</b><small>{pct((projRev / goalRev) * 100, 0)} so với mục tiêu {short(goalRev)}</small></div>
                         ) : null}
                       </>
                     )}
                 </Card>
 
-                <Card title="Cần chi bao nhiêu hôm nay?" sub={month && live ? `Còn ${daysLeft} ngày trong tháng` : undefined} className="ov-card">
-                  {month && live && goalBudget && daysLeft > 0 ? (
+                <Card title="Cần đạt gì hôm nay?" sub={month && live ? `Còn ${daysLeft} ngày trong tháng` : undefined} className="ov-card">
+                  {month && live && (goalRev || goalBudget) && daysLeft > 0 ? (
                     <>
                       <table className="pd-need">
-                        <thead><tr><th>Chỉ tiêu</th><th>Đã dùng</th><th>Còn lại</th><th>Được chi/ngày</th><th>Được chi/tuần</th></tr></thead>
-                        <tbody>
-                          <tr>
-                            <td><b>Ngân sách Ads</b></td>
-                            <td>{short(sp)}</td>
-                            <td className={goalBudget - sp < 0 ? 'neg' : ''}>{short(goalBudget - sp)}</td>
-                            <td>{goalBudget > sp ? short((goalBudget - sp) / daysLeft) : NA}</td>
-                            <td>{goalBudget > sp ? short(((goalBudget - sp) / daysLeft) * 7) : NA}</td>
-                          </tr>
-                        </tbody>
+                        <thead><tr><th>Chỉ tiêu</th><th>Đã đạt</th><th>Còn thiếu</th><th>Cần/ngày</th><th>Cần/tuần</th></tr></thead>
+                        <tbody>{needRow('Doanh thu', rv, goalRev)}{needRow('Ngân sách Ads', sp, goalBudget, true)}</tbody>
                       </table>
-                      {(sp / dayNow) * dim > goalBudget
-                        ? <div className="pd-alert">Tốc độ chi hiện tại chưa phù hợp với ngân sách: dự kiến {short((sp / dayNow) * dim)} so với mục tiêu {short(goalBudget)}.</div>
-                        : <div className="pd-ok">Tốc độ chi hiện tại nằm trong ngân sách tháng.</div>}
+                      {needMsgs.map((m) => <div key={m.text} className={m.bad ? 'pd-alert' : 'pd-ok'}>{m.text}</div>)}
                     </>
-                  ) : <p className="ov-empty">{month && live ? 'Chưa có ngân sách tháng này hoặc đã hết tháng.' : 'Chỉ hiện khi xem "Tháng này" và có ngân sách trong tab Muc_tieu.'}</p>}
+                  ) : <p className="ov-empty">{month && live ? 'Chưa có mục tiêu tháng này hoặc đã hết tháng.' : 'Chỉ hiện khi xem "Tháng này" và có mục tiêu trong tab Muc_tieu.'}</p>}
                 </Card>
               </div>
 
@@ -342,6 +385,7 @@ export function PaidOverviewPage() {
                       col('revenue', 'Doanh thu', vnd, { best: 'max' }),
                       col('acos', 'Chi phí / doanh thu', rate, { best: 'min' }),
                       col('roas', 'ROI', times, { best: 'max' }),
+                      { key: 'revenuePct', label: '% mục tiêu DT', fmt: (v: number | null) => (v == null ? NA : pct(v, 0)) },
                       { key: 'budgetPct', label: '% ngân sách', fmt: (v: number | null) => (v == null ? NA : pct(v, 0)) },
                       col('impressions', 'Hiển thị', num),
                       col('clicks', 'Lượt nhấp', num),
@@ -353,7 +397,8 @@ export function PaidOverviewPage() {
                     ]}
                   />
                 </Card>
-                <Card title="Nhận định từ số liệu" sub="Tính tự động theo quy tắc từ số của kỳ, không phải kết luận cuối" className="ov-card">
+                <Card title="Nhận định điều hành" sub="Tính tự động theo quy tắc từ số của kỳ, không phải kết luận cuối" className="ov-card">
+                  <p className="pd-headline">{headline}</p>
                   <div className="pd-ins">
                     <div className="bad"><h4>Vấn đề chính</h4>{insight.problems.length ? <ul>{insight.problems.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Chưa thấy vấn đề rõ ràng trong số liệu.</p>}</div>
                     <div className="good"><h4>Cơ hội</h4>{insight.chances.length ? <ul>{insight.chances.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Chưa đủ số liệu để chỉ ra cơ hội.</p>}</div>

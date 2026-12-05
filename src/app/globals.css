@@ -1008,3 +1008,32 @@ tfoot td, tfoot td.first { background: #fafbfa; font-weight: 600; border-top: 1p
 .sp-foot { margin-top: 18px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfc; font-size: 12px; color: var(--muted); line-height: 1.55; }
 .sp-foot b { color: #334155; }
 .sp-foot ul { margin: 4px 0 0; padding-left: 18px; }
+.pd-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.pd-headline { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: #0f172a; font-weight: 600; }
+.pd-goals li { grid-template-columns: 96px 1fr 52px; }
+
+/* ---- Organic Tổng quan ---- */
+.op-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.op-row { display: grid; gap: 14px; margin-bottom: 14px; align-items: stretch; }
+.op-row.a { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+.op-row.b { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
+.op-row .card.ov-card { margin-bottom: 0; border-radius: 14px; min-width: 0; }
+.op-ch { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.op-ch li > div { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; font-size: 13px; }
+.op-ch li > div b { flex: 1; }
+.op-ch li > div span { font-variant-numeric: tabular-nums; font-weight: 600; }
+.op-ch em { font-style: normal; font-size: 11.5px; font-weight: 600; min-width: 62px; text-align: right; }
+.op-ch em.up { color: #15803d; } .op-ch em.down { color: #e11d48; }
+@media (max-width: 1250px) { .op-row.a, .op-row.b { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Skin tối giản chung cho mọi trang báo cáo ---- */
+.page .ov-kpi { background: #fff !important; border: 1px solid var(--line) !important; box-shadow: none; border-radius: 12px; }
+.page .ov-kpi-top i { background: none !important; width: auto; height: auto; font-size: 13px; }
+.page .card.ov-card, .page .sp-gcards .card { border: 1px solid var(--line); box-shadow: none; border-radius: 12px; }
+.page .card.ov-card { margin-bottom: 14px; }
+.op-row .card.ov-card, .sp-gcards .card.ov-card, .pd-row .card.ov-card { margin-bottom: 0; }
+.op-row.b2 { grid-template-columns: minmax(0, 1fr); }
+.mn-ins { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.55; }
+.mn-more { margin: 4px 0 14px; }
+.mn-more > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 10px; }
+.mn-page .card header h3 { font-size: 14px; }

@@ -1,5 +1,5 @@
-import { OrganicComparePage } from '@/components/Channels';
+import { OrganicOverviewPage } from '@/components/OrganicOverview';
 
 export default function Page() {
-  return <OrganicComparePage />;
+  return <OrganicOverviewPage />;
 }

@@ -785,3 +785,4 @@ export function SalesComparePage() {
 
 // Dùng chung cho trang Paid Media Tổng quan (PaidOverview.tsx)
 export { usePicked, ChannelPicker, Notes, Sources, kd, sumK, sumPrev, ratio, pairRatio, totalRow, col, channelCol, vnd, num, rate, times, isFxNote, byPicked };
+export { organicPoints, Points, hasAny };
