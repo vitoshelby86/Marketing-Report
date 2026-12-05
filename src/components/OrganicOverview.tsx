@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, DataTable, PageShell, State, useFetch, useFilters } from './kit';
-import { ChannelPicker, Notes, OvKpi, Points, Sources, byPicked, channelCol, col, hasAny, isFxNote, num, organicPoints, pairRatio, rate, ratio, short, sumK, sumPrev, totalRow, usePicked, vnd } from './Channels';
+import { ChannelPicker, MnKpiGrid, Notes, Points, Sources, byPicked, channelCol, col, hasAny, isFxNote, num, organicPoints, pairRatio, rate, ratio, short, sumK, sumPrev, totalRow, usePicked, vnd } from './Channels';
 import { dec, deltaPct, int, pct } from './format';
 import { channelColor } from '@/lib/metrics';
 
@@ -64,15 +64,19 @@ export function OrganicOverviewPage() {
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           {rows.length > 0 && (
             <>
-              <div className="ov-kpis op-kpis">
-                <OvKpi tone="rose" icon="◔" label="Lượt xem" value={num(views || null)} cur={views || null} prev={pv} spark={hasSeries ? series : null} sk={'views' as any} />
-                <OvKpi tone="purple" icon="♥" label="Tương tác" value={num(eng || null)} cur={eng || null} prev={pe} spark={null} sk={'views' as any} />
-                <OvKpi tone="teal" icon="%" label="Tỉ lệ tương tác" value={rate(er)} cur={er} prev={per} spark={null} sk={'views' as any} />
-                <OvKpi tone="green" icon="☺" label="Theo dõi mới" value={num(fol || null)} cur={fol || null} prev={pf} spark={null} sk={'views' as any} />
-                <OvKpi tone="orange" icon="#" label="Đơn Organic" value={num(ord || null)} cur={ord || null} prev={po} spark={null} sk={'views' as any} />
-                <OvKpi tone="blue" icon="₫" label="Doanh thu Organic" value={vnd(rev || null)} cur={rev || null} prev={pr} spark={hasSeries ? series : null} sk={'revenue' as any} />
-                <OvKpi tone="blue" icon="↗" label="Doanh thu / 1.000 lượt xem" value={vnd(rpk)} cur={rpk} prev={prpk} spark={null} sk={'views' as any} />
-              </div>
+              <MnKpiGrid
+                customKey="ov_organic"
+                daily={hasSeries ? series : undefined}
+                items={[
+                  { label: 'Doanh thu Organic', icon: '₫', value: vnd(rev || null), cur: rev || null, prev: pr, sk: 'revenue' },
+                  { label: 'Đơn Organic', icon: '#', value: num(ord || null), cur: ord || null, prev: po },
+                  { label: 'Lượt xem', icon: '↗', value: num(views || null), cur: views || null, prev: pv, sk: 'views' },
+                  { label: 'Tương tác', icon: '☺', value: num(eng || null), cur: eng || null, prev: pe },
+                  { label: 'Tỉ lệ tương tác', icon: '%', value: rate(er), cur: er, prev: per, sub: 'Tương tác / lượt xem' },
+                  { label: 'Theo dõi mới', icon: '☺', value: num(fol || null), cur: fol || null, prev: pf },
+                ]}
+                extra={[{ label: 'Doanh thu / 1.000 lượt xem', icon: '↗', value: vnd(rpk), cur: rpk, prev: prpk }]}
+              />
 
               <div className="op-row a">
                 <Card

@@ -1,5 +1,7 @@
 'use client';
-import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, useFetch, useFilters } from './kit';
+import { Bars, Card, DataTable, Donut, PageShell, State, useFetch, useFilters } from './kit';
+import { MnKpiGrid } from './Channels';
+import { autoInsights } from './mn';
 import { dec, deltaPct, int, pct } from './format';
 import { deltaClass, lowerBetter } from '@/lib/metrics';
 
@@ -21,28 +23,29 @@ export function fmtMetric(v: number, fmt: Fmt): string {
 
 const ICON: Record<Fmt, string> = { vnd: '₫', usd: '₫', int: '#', pct: '%', dec: '×', sec: '◔', hours: '◔' };
 
-function Kpis({ items, groups, k }: { items: Metric[]; groups?: Group[]; k: string }) {
-  const toDef = (m: Metric, i = -1) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), sub: m.sub, hero: i === 0, cur: m.value, prev: m.prev ?? null, prevValue: m.prev != null ? fmtMetric(m.prev, m.fmt) : undefined, lowerBetter: lowerBetter(m.label) });
-  return <KpiGrid customKey={k} items={items.map(toDef)} extra={(groups || []).flatMap((g) => g.items).map((m) => toDef(m))} />;
+function Kpis({ items, groups, k, daily, sparkFor }: { items: Metric[]; groups?: Group[]; k: string; daily?: any[]; sparkFor?: (label: string) => string | undefined }) {
+  const toDef = (m: Metric) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), cur: m.value, prev: m.prev ?? null, sk: sparkFor?.(m.label), lower: lowerBetter(m.label), sub: m.sub });
+  return <MnKpiGrid customKey={k} items={items.map(toDef)} extra={(groups || []).flatMap((g) => g.items).map(toDef)} daily={daily} />;
 }
 
 function GroupDelta({ m }: { m: Metric }) {
   const d = m.prev == null ? null : deltaPct(m.value, m.prev);
-  if (d == null) return null;
-  return <small className={'delta ' + deltaClass(m.label, d)} style={{ marginLeft: 6 }}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))}</small>;
+  if (d == null) return <span className="muted">—</span>;
+  return <small className={'delta ' + deltaClass(m.label, d)}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d))}</small>;
 }
 
 function Groups({ groups }: { groups: Group[] }) {
   if (!groups?.length) return null;
   return (
-    <div className="grid2">
+    <div className="sp-gcards">
       {groups.map((g) => (
-        <Card key={g.title} title={g.title}>
-          <ul className="kv">
+        <Card key={g.title} title={g.title} className="ov-card sp-gcard">
+          <ul className="sp-glist" style={{ ['--gt' as any]: '#15803d' }}>
             {g.items.map((m) => (
               <li key={m.label}>
-                <b>{m.label}</b>
-                <span title={m.sub || undefined}>{fmtMetric(m.value, m.fmt)}{m.sub ? ` · ${m.sub}` : ''}<GroupDelta m={m} /></span>
+                <span title={m.sub || undefined}>{m.label}</span>
+                <b>{fmtMetric(m.value, m.fmt)}</b>
+                <GroupDelta m={m} />
               </li>
             ))}
           </ul>
@@ -52,12 +55,32 @@ function Groups({ groups }: { groups: Group[] }) {
   );
 }
 
-function HiddenZero({ list }: { list: string[] }) {
-  if (!list?.length) return null;
+function HiddenZero(_: { list: string[] }) {
+  return null;
+}
+
+/** Insights tự động + ghi chú đặt ở chân trang (cùng khung với các trang tổng quan). */
+function Foot({ data, notes = [] }: { data: any; notes?: React.ReactNode[] }) {
+  const all: Metric[] = [...((data?.kpis || []) as Metric[]), ...(((data?.groups || []) as Group[]).flatMap((g) => g.items))];
+  const lines = autoInsights(all, fmtMetric);
+  const hidden: string[] = data?.hiddenZero || [];
   return (
-    <p className="page-sub" style={{ margin: '4px 0 14px' }}>
-      Ẩn {list.length} chỉ số bằng 0 trong kỳ: {list.join(', ')}.
-    </p>
+    <>
+      {lines.length > 0 && (
+        <Card title="Insights và nhận định" sub="Tính tự động theo quy tắc từ số của kỳ" className="ov-card">
+          <ul className="mn-ins">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
+        </Card>
+      )}
+      <footer className="sp-foot">
+        <b>Ghi chú</b>
+        <ul>
+          {notes.map((n, i) => <li key={i}>{n}</li>)}
+          {data?.fxNote && <li>Tiền USD đã quy đổi sang VND. {data.fxNote}.</li>}
+          <li>Tỉ lệ (CTR, CPC, ROI, AOV, tỉ lệ hủy…) được tính lại từ tổng của kỳ, không cộng tỉ lệ từng dòng.</li>
+          {hidden.length > 0 && <li>Ẩn {hidden.length} chỉ số bằng 0 trong kỳ: {hidden.join(', ')}.</li>}
+        </ul>
+      </footer>
+    </>
   );
 }
 
@@ -94,16 +117,15 @@ export function TikTokGmvPage() {
     <PageShell crumbs={['Paid Media', 'TikTok quảng cáo (GMV Max)']} title="Quảng cáo GMV Max" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
-        <>
-          {data.fxNote && <p className="page-sub" style={{ margin: '0 0 10px' }}>Tiền USD đã quy đổi sang VND. {data.fxNote}.</p>}
-          <Kpis items={data.kpis} groups={data.groups} k="tt_gmv" />
+        <div className="ov mn-page">
+          <Kpis items={data.kpis} groups={data.groups} k="tt_gmv" daily={data.daily} sparkFor={(l) => (/chi phí/i.test(l) ? 'cost' : /roi/i.test(l) ? 'roi' : /doanh thu/i.test(l) ? 'revenue' : undefined)} />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
-          <div className="grid2">
-            <Card title="Chi phí và doanh thu gộp theo ngày" sub="Đơn vị VND">
+          <div className="op-row a">
+            <Card className="ov-card" title="Chi phí và doanh thu gộp theo ngày" sub="Đơn vị VND">
               <Bars data={data.daily} x="date" fmt={money} bars={[{ key: 'cost', name: 'Chi phí', color: '#d97706' }, { key: 'revenue', name: 'Doanh thu gộp', color: '#15803d' }]} />
             </Card>
-            <Card title="ROI theo ngày" sub="Doanh thu gộp / chi phí">
+            <Card className="ov-card" title="ROI theo ngày" sub="Doanh thu gộp / chi phí">
               <Bars data={data.daily} x="date" fmt={(v) => dec(v, 2)} bars={[{ key: 'roi', name: 'ROI', color: '#0d9488' }]} />
             </Card>
           </div>
@@ -128,7 +150,8 @@ export function TikTokGmvPage() {
               ]}
             />
           </Card>
-        </>
+          <Foot data={data} />
+        </div>
       )}
     </PageShell>
   );
@@ -142,15 +165,15 @@ export function TikTokLivePage() {
     <PageShell crumbs={['Paid Media', 'TikTok LIVE']} title="TikTok Shop LIVE" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
-        <>
-          <Kpis items={data.kpis} groups={data.groups} k="tt_live" />
+        <div className="ov mn-page">
+          <Kpis items={data.kpis} groups={data.groups} k="tt_live" daily={data.daily} sparkFor={(l) => (/gmv/i.test(l) ? 'gmv' : /lượt xem/i.test(l) ? 'views' : /đơn/i.test(l) ? 'orders' : undefined)} />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
-          <div className="grid2">
-            <Card title="GMV LIVE theo ngày" sub="Trực tiếp và gián tiếp">
+          <div className="op-row a">
+            <Card className="ov-card" title="GMV LIVE theo ngày" sub="Trực tiếp và gián tiếp">
               <Bars data={data.daily} x="date" fmt={int} bars={[{ key: 'gmv_direct', name: 'GMV trực tiếp', color: '#15803d' }, { key: 'gmv_indirect', name: 'GMV gián tiếp', color: '#6ee7b7' }]} />
             </Card>
-            <Card title="Lượt xem và đơn theo ngày">
+            <Card className="ov-card" title="Lượt xem và đơn theo ngày">
               <Bars data={data.daily} x="date" fmt={int} bars={[{ key: 'views', name: 'Lượt xem', color: '#0284c7' }]} />
             </Card>
           </div>
@@ -175,7 +198,8 @@ export function TikTokLivePage() {
               ]}
             />
           </Card>
-        </>
+          <Foot data={data} />
+        </div>
       )}
     </PageShell>
   );
@@ -190,23 +214,23 @@ export function TikTokOrdersPage() {
     <PageShell crumbs={['Bán hàng', 'Đơn TikTok Shop']} title="Đơn hàng TikTok Shop" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
-        <>
-          <Kpis items={data.kpis} groups={data.groups} k="tt_orders" />
+        <div className="ov mn-page">
+          <Kpis items={data.kpis} groups={data.groups} k="tt_orders" daily={data.daily} sparkFor={(l) => (/hủy/i.test(l) ? 'cancelled' : /đơn/i.test(l) ? 'valid' : undefined)} />
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
-          <div className="grid2">
-            <Card title="Đơn và doanh thu theo ngày" sub="Theo ngày tạo đơn">
+          <div className="sp-gcards">
+            <Card className="ov-card" title="Đơn và doanh thu theo ngày" sub="Theo ngày tạo đơn">
               <Bars data={data.daily} x="date" fmt={int} bars={[{ key: 'valid', name: 'Đơn không hủy', color: '#15803d' }, { key: 'cancelled', name: 'Đơn hủy', color: '#dc2626' }]} />
             </Card>
-            <Card title="Trạng thái đơn">
+            <Card className="ov-card" title="Trạng thái đơn">
               <Donut data={b.status} nameKey="label" valueKey="count" fmt={int} center="đơn" />
             </Card>
             {b.hour?.length > 0 && (
-              <Card title="Đơn theo giờ tạo">
+              <Card className="ov-card" title="Đơn theo giờ tạo">
                 <Bars data={b.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0d9488' }]} />
               </Card>
             )}
-            <Card title="Kênh đặt hàng">
+            <Card className="ov-card" title="Kênh đặt hàng">
               <Donut data={b.channel} nameKey="label" valueKey="count" fmt={int} center="đơn" />
             </Card>
           </div>
@@ -237,7 +261,8 @@ export function TikTokOrdersPage() {
             <Breakdown title="Người hủy" rows={b.cancelBy} label="Người hủy" money={false} />
           </div>
           <Breakdown title="Tỉnh / thành" rows={b.province} label="Tỉnh" />
-        </>
+          <Foot data={data} />
+        </div>
       )}
     </PageShell>
   );
@@ -252,11 +277,8 @@ export function TikTokFinancePage() {
     <PageShell crumbs={['Bán hàng', 'Tài chính TikTok Shop']} title="Tài chính & đối soát TikTok Shop" f={f}>
       <State loading={loading} error={error} empty={!loading && !error && data && !data.rows} />
       {data && !data.error && (
-        <>
-          <Insight>
-            Lọc theo ngày quyết toán. Số âm là khoản sàn trừ (phí, hoa hồng, hoàn tiền), số dương là khoản cộng cho người bán.
-          </Insight>
-          <Kpis items={data.kpis} groups={data.groups} k="tt_finance" />
+        <div className="ov mn-page">
+          <Kpis items={data.kpis} groups={data.groups} k="tt_finance" daily={data.daily} sparkFor={(l) => (/quyết toán/i.test(l) ? 'settlement' : /doanh thu/i.test(l) ? 'revenue' : undefined)} />
           <Card title="Đối soát với tab TikTok_Orders" sub="Đơn không hủy tạo trong kỳ so với các đơn đã có dòng quyết toán">
             <ul className="kv">
               <li><b>Đơn không hủy trong kỳ</b><span>{int(r.ordersValid)}</span></li>
@@ -276,11 +298,11 @@ export function TikTokFinancePage() {
               />
             )}
           </Card>
-          <div className="grid2">
-            <Card title="Quyết toán theo ngày">
+          <div className="op-row a">
+            <Card className="ov-card" title="Quyết toán theo ngày">
               <Bars data={data.daily} x="date" fmt={int} bars={[{ key: 'settlement', name: 'Quyết toán', color: '#15803d' }, { key: 'revenue', name: 'Doanh thu', color: '#6ee7b7' }]} />
             </Card>
-            <Card title="Loại giao dịch">
+            <Card className="ov-card" title="Loại giao dịch">
               <DataTable
                 first={{ key: 'label', label: 'Loại' }}
                 rows={data.txTypes}
@@ -293,7 +315,8 @@ export function TikTokFinancePage() {
           </div>
           <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
-        </>
+          <Foot data={data} notes={['Lọc theo ngày quyết toán. Số âm là khoản sàn trừ (phí, hoa hồng, hoàn tiền), số dương là khoản cộng cho người bán.']} />
+        </div>
       )}
     </PageShell>
   );

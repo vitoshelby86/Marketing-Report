@@ -1,11 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CHANNELS } from '@/lib/platformConfig';
 import { Card, DataTable, Donut, KpiGrid, PREV_SUFFIX, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
 import { dec, deltaPct, dmy, int, pct } from './format';
 import { useReportContext } from '@/lib/context';
+import { registerKpiCatalog, useKpiLayout } from './KpiCustomize';
+import { autoInsights } from './mn';
 import { deltaClass, lowerBetter } from '@/lib/metrics';
 
 const NA = '—';
@@ -245,7 +247,7 @@ const TONES: Record<string, { c: string; bg: string }> = {
   rose: { c: '#e11d48', bg: '#fff1f2' },
 };
 
-export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean }) {
+export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower, sub }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean; sub?: string }) {
   const { c, bg } = TONES[tone];
   const d = cur != null && prev != null ? deltaPct(cur, prev) : null;
   return (
@@ -255,6 +257,7 @@ export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower }:
         <b>{value}</b>
         {d != null && <small className={'delta ' + deltaClass(label, d, lower)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</small>}
       </div>
+      {sub && <div className="ov-kpi-sub">{sub}</div>}
       <div className="ov-spark">
         {spark && (
           <ResponsiveContainer width="100%" height={34}>
@@ -738,23 +741,31 @@ export function SalesComparePage() {
     <PageShell crumbs={['Bán hàng', 'Tổng quan']} title="Tổng quan bán hàng" f={f}>
       <State loading={loading} error={error} />
       {data && (
-        <>
+        <div className="ov mn-page">
           <ChannelPicker p={p} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           {rows.length > 0 && (
-            <KpiGrid
+            <MnKpiGrid
               customKey="ov_sales"
+              daily={byPicked(data.daily, ['Doanh thu'], p.sel)}
               items={[
-                kd('Doanh thu đơn hàng', '₫', rv, vnd, prv, { hero: true }),
-                kd('Số đơn', '#', od, num, pod, { note: 'Đơn không hủy' }),
-                kd('Giá trị đơn trung bình', '₫', ratio(rv, od), vnd, ratio(prv, pod), { note: 'Doanh thu / đơn không hủy' }),
-                kd('Đơn hủy', '#', cc, num, pcc),
-                kd('Tỉ lệ hủy', '%', ratio(cc * 100, od + cc), rate, ratio(pcc != null ? pcc * 100 : null, pod != null && pcc != null ? pod + pcc : null), { note: 'Đơn hủy / tổng đơn (kể cả hủy)' }),
+                { label: 'Doanh thu đơn hàng', icon: '₫', value: vnd(rv), cur: rv, prev: prv, sk: 'Doanh thu' },
+                { label: 'Số đơn', icon: '#', value: num(od), cur: od, prev: pod, sub: 'Đơn không hủy' },
+                { label: 'Giá trị đơn trung bình', icon: '₫', value: vnd(ratio(rv, od)), cur: ratio(rv, od), prev: ratio(prv, pod), sub: 'Doanh thu / đơn không hủy' },
+                { label: 'Đơn hủy', icon: '#', value: num(cc), cur: cc, prev: pcc, lower: true },
+                { label: 'Tỉ lệ hủy', icon: '%', value: rate(ratio(cc * 100, od + cc)), cur: ratio(cc * 100, od + cc), prev: ratio(pcc != null ? pcc * 100 : null, pod != null && pcc != null ? pod + pcc : null), lower: true, sub: 'Đơn hủy / tổng đơn (kể cả hủy)' },
               ]}
             />
           )}
-          {rows.length > 0 && <Points list={salesPoints(rows, hp)} />}
-          <Card title="So sánh đơn hàng theo kênh">
+          <div className="op-row a">
+            <Card className="ov-card" title="Doanh thu đơn hàng theo ngày" sub={`Đơn không hủy, các kênh đang chọn${hp ? ' · nét đứt là kỳ trước' : ''}`}>
+              {data.daily.length > 1 ? <TimeLines data={byPicked(data.daily, ['Doanh thu'], p.sel)} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa đủ số theo ngày trong kỳ.</p>}
+            </Card>
+            <Card className="ov-card" title="Tỉ trọng doanh thu đơn hàng">
+              {hasAny(rows, ['revenue']) ? <Donut data={rows.filter((r: any) => r.revenue)} nameKey="channel" valueKey="revenue" fmt={(v) => `${int(v)}₫`} center="doanh thu" /> : <p className="page-sub">Chưa có doanh thu đơn hàng trong kỳ.</p>}
+            </Card>
+          </div>
+          <Card className="ov-card" title="So sánh đơn hàng theo kênh">
             <DataTable
               first={channelCol}
               rows={rows}
@@ -768,16 +779,9 @@ export function SalesComparePage() {
               ]}
             />
           </Card>
-          <div className="grid2">
-            <Card title="Doanh thu đơn hàng theo ngày" sub={`Đơn không hủy, các kênh đang chọn${hp ? ' · nét đứt là kỳ trước' : ''}`}>
-              {data.daily.length > 1 ? <TimeLines data={byPicked(data.daily, ['Doanh thu'], p.sel)} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa đủ số theo ngày trong kỳ.</p>}
-            </Card>
-            <Card title="Tỉ trọng doanh thu đơn hàng">
-              {hasAny(rows, ['revenue']) ? <Donut data={rows.filter((r: any) => r.revenue)} nameKey="channel" valueKey="revenue" fmt={(v) => `${int(v)}₫`} center="doanh thu" /> : <p className="page-sub">Chưa có doanh thu đơn hàng trong kỳ.</p>}
-            </Card>
-          </div>
+          {rows.length > 0 && <Card className="ov-card" title="Insights và nhận định" sub="Tính tự động theo quy tắc từ số của kỳ"><Points list={salesPoints(rows, hp)} /></Card>}
           <Sources rows={rows} />
-        </>
+        </div>
       )}
     </PageShell>
   );
@@ -785,4 +789,29 @@ export function SalesComparePage() {
 
 // Dùng chung cho trang Paid Media Tổng quan (PaidOverview.tsx)
 export { usePicked, ChannelPicker, Notes, Sources, kd, sumK, sumPrev, ratio, pairRatio, totalRow, col, channelCol, vnd, num, rate, times, isFxNote, byPicked };
+
+
+export type MnKpi = { label: string; icon: string; value: string; cur?: number | null; prev?: number | null; sk?: string; lower?: boolean; sub?: string };
+const MN_TONES = ['green', 'blue', 'orange', 'purple', 'rose', 'teal'];
+
+/** Lưới KPI kiểu tổng quan: thẻ phẳng, mũi tên tăng giảm, sparkline khi có số theo ngày; vẫn áp cài đặt chỉ số theo customKey. */
+export function MnKpiGrid({ items, extra = [], daily, customKey }: { items: MnKpi[]; extra?: MnKpi[]; daily?: any[]; customKey?: string }) {
+  const all = [...items, ...extra].filter((k, i, a) => a.findIndex((x) => x.label === k.label) === i);
+  const labels = all.map((k) => k.label);
+  const defOn = items.map((k) => k.label);
+  const lay = useKpiLayout(customKey, labels, defOn);
+  useEffect(() => {
+    if (customKey) registerKpiCatalog(customKey, labels, defOn);
+  }, [customKey, labels.join('|'), defOn.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = customKey ? lay.visible.map((l) => all.find((k) => k.label === l)).filter(Boolean) as MnKpi[] : items;
+  if (customKey && !shown.length) return <p className="page-sub" style={{ margin: '0 0 14px' }}>Đã tắt hết chỉ số của trang này trong Cài đặt.</p>;
+  return (
+    <div className="ov-kpis op-kpis">
+      {shown.map((k, i) => (
+        <OvKpi key={k.label} tone={MN_TONES[i % MN_TONES.length]} icon={k.icon} label={k.label} value={k.value} cur={k.cur ?? null} prev={k.prev ?? null} spark={daily && daily.length > 1 && k.sk ? daily : null} sk={(k.sk || 'total') as any} lower={k.lower} sub={k.sub} />
+      ))}
+    </div>
+  );
+}
+export { autoInsights };
 export { organicPoints, Points, hasAny };

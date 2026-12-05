@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, DataTable, PageShell, State, useFetch, useFilters } from './kit';
-import { OvKpi, short } from './Channels';
+import { MnKpiGrid, short } from './Channels';
 import { fmtMetric } from './TikTokShop';
 import { deltaPct, int, pct } from './format';
 import { deltaClass, lowerBetter } from '@/lib/metrics';
@@ -49,6 +49,7 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const sparkKey = (label: string) => cols.find((c) => c.label === label)?.key;
   const hasDaily = (data?.daily?.length || 0) > 1;
+  const toKpi = (m: Metric) => ({ label: m.label, icon: ICON[m.fmt], value: fmtMetric(m.value, m.fmt), cur: m.value, prev: m.prev ?? null, sk: sparkKey(m.label), lower: lowerBetter(m.label), sub: m.note });
   const dims = (data?.dims || []) as { label: string; rows: any[] }[];
   const dim = dims[dimIdx] || dims[0];
   const shareCol = cols.find((c) => c.key === mkey && (c.fmt === 'vnd' || c.fmt === 'int')) || cols.find((c) => c.fmt === 'vnd' || c.fmt === 'int');
@@ -83,12 +84,12 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
         <div className="ov mn-page">
           {data.warnings?.map((w: string) => <div key={w} className="state warn" style={{ marginBottom: 12 }}>{w}</div>)}
 
-          <div className="ov-kpis op-kpis">
-            {kpiList.map((m, i) => {
-              const sk = sparkKey(m.label);
-              return <OvKpi key={m.label} tone={TONES[i % TONES.length]} icon={ICON[m.fmt]} label={m.label} value={fmtMetric(m.value, m.fmt)} cur={m.value} prev={m.prev ?? null} spark={hasDaily && sk ? data.daily : null} sk={(sk || 'total') as any} lower={lowerBetter(m.label)} />;
-            })}
-          </div>
+          <MnKpiGrid
+            customKey={src}
+            daily={hasDaily ? data.daily : undefined}
+            items={((data.kpis || []) as Metric[]).map(toKpi)}
+            extra={groupItems.map(toKpi)}
+          />
 
           <div className="op-row a">
             <Card

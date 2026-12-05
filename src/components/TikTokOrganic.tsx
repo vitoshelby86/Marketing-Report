@@ -1,5 +1,6 @@
 'use client';
-import { Bars, Card, DataTable, Donut, Insight, KpiGrid, PageShell, State, useFetch } from './kit';
+import { Bars, Card, DataTable, Donut, PageShell, State, useFetch } from './kit';
+import { MnKpiGrid } from './Channels';
 import { int, money, pct } from './format';
 
 const fmtDate = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
@@ -33,19 +34,14 @@ export function TikTokOrganicPage() {
       <State loading={loading} error={error} empty={!loading && !error && false} />
       {data?.error && <div className="state err">{data.error}</div>}
       {data && t && (
-        <>
-          <Insight>
-            Số liệu video cộng dồn trong <b>{rangeText}</b> (không chia theo ngày nên không áp dụng bộ lọc ngày). Trong {int(t.videos)} video có{' '}
-            <b>{int(t.videos_with_orders)}</b> video ra đơn, tạo <b>{money(t.gmv)}₫</b> GMV; video đứng đầu chiếm{' '}
-            <b>{pct(t.gmv > 0 ? (data.videos[0].gmv / t.gmv) * 100 : 0)}</b> tổng GMV.
-          </Insight>
-          <KpiGrid customKey="tt_organic" items={kpis} />
+        <div className="ov mn-page">
+          <MnKpiGrid customKey="tt_organic" items={kpis} />
 
-          <div className="grid2">
-            <Card title="GMV theo nhà sáng tạo" sub="Kênh / tài khoản đăng video">
+          <div className="op-row a">
+            <Card className="ov-card" title="GMV theo nhà sáng tạo" sub="Kênh / tài khoản đăng video">
               <Bars data={data.byCreator} x="label" fmt={int} bars={[{ key: 'gmv', name: 'GMV', color: '#15803d' }]} />
             </Card>
-            <Card title="GMV trực tiếp và gián tiếp" sub="Phân tách GMV đến từ video">
+            <Card className="ov-card" title="GMV trực tiếp và gián tiếp" sub="Phân tách GMV đến từ video">
               <Donut
                 data={[
                   { name: 'Trực tiếp', value: t.gmv_direct },
@@ -121,13 +117,14 @@ export function TikTokOrganicPage() {
               ]}
             />
           </Card>
-          {data.withDiagnosisIssue > 0 && (
-            <Insight>
-              Có <b>{int(data.withDiagnosisIssue)}</b> video bị TikTok gắn cảnh báo ở cột Chẩn đoán:{' '}
-              {data.diagnosis.filter((d: any) => !/không có vấn đề/i.test(d.label)).map((d: any) => `${d.label} (${int(d.c)})`).join(', ')}.
-            </Insight>
-          )}
-        </>
+          <footer className="sp-foot">
+            <b>Ghi chú</b>
+            <ul>
+              <li>Số liệu video cộng dồn trong <b>{rangeText}</b> (không chia theo ngày nên không áp dụng bộ lọc ngày). Trong {int(t.videos)} video có <b>{int(t.videos_with_orders)}</b> video ra đơn, tạo <b>{money(t.gmv)}₫</b> GMV; video đứng đầu chiếm <b>{pct(t.gmv > 0 ? (data.videos[0].gmv / t.gmv) * 100 : 0)}</b> tổng GMV.</li>
+              {data.withDiagnosisIssue > 0 && <li>Có <b>{int(data.withDiagnosisIssue)}</b> video bị TikTok gắn cảnh báo ở cột Chẩn đoán: {data.diagnosis.filter((d: any) => !/không có vấn đề/i.test(d.label)).map((d: any) => `${d.label} (${int(d.c)})`).join(', ')}.</li>}
+            </ul>
+          </footer>
+        </div>
       )}
     </PageShell>
   );
