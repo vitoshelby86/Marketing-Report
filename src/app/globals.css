@@ -989,3 +989,22 @@ tfoot td, tfoot td.first { background: #fafbfa; font-weight: 600; border-top: 1p
 @media (max-width: 1400px) { .pd-row.b { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1180px) { .pd-row.a, .pd-row.c { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .pd-row.b { grid-template-columns: minmax(0, 1fr); } .pd-goals li { grid-template-columns: 64px 1fr 48px; } }
+
+/* Shopee: thẻ nhóm chỉ số, top sản phẩm, ghi chú chân trang */
+.sp-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.sp-gcards { display: grid; gap: 14px; margin-bottom: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.sp-gcards .card.ov-card { margin-bottom: 0; border-radius: 14px; min-width: 0; }
+.sp-glist { list-style: none; margin: 0; padding: 0; display: grid; }
+.sp-glist li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12.5px; border-left: 0; }
+.sp-glist li:first-child { border-top: 0; }
+.sp-glist li span { color: #475569; min-width: 0; }
+.sp-glist li b { font-variant-numeric: tabular-nums; color: var(--gt); }
+.sp-glist li .delta, .sp-glist li .muted { min-width: 64px; text-align: right; font-size: 11.5px; }
+.sp-top { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sp-top th { text-align: right; padding: 5px 6px; color: #475569; font-weight: 600; border-bottom: 1px solid var(--line); }
+.sp-top th:first-child, .sp-top th:nth-child(2) { text-align: left; }
+.sp-top td { padding: 7px 6px; border-bottom: 1px solid var(--line); }
+.sp-top td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-foot { margin-top: 18px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbfc; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.sp-foot b { color: #334155; }
+.sp-foot ul { margin: 4px 0 0; padding-left: 18px; }

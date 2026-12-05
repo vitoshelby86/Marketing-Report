@@ -228,7 +228,6 @@ export function PaidOverviewPage() {
           {rows.length > 0 && (
             <>
               <KpiGrid customKey="ov_paid" items={kpiItems} extra={kpiExtra} />
-              <Notes list={noteList} keep={(n) => isFxNote(n) || n.startsWith('Quảng cáo Shopee')} />
 
               <div className="pd-row a">
                 <Card title="Xu hướng quảng cáo theo ngày" sub={data.hasPrevDaily ? 'Nét đứt đỏ: kỳ so sánh' : undefined} right={<Seg value={tab} onChange={setTab} options={TREND_TABS as any} label="Chỉ số biểu đồ" />} className="ov-card">
@@ -362,6 +361,7 @@ export function PaidOverviewPage() {
                   </div>
                 </Card>
               </div>
+              <Notes list={noteList} keep={(n) => isFxNote(n) || n.startsWith('Quảng cáo Shopee')} />
               <Sources rows={rows} />
             </>
           )}
