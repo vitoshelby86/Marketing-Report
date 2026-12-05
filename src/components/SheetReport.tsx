@@ -79,21 +79,20 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
   return (
     <PageShell crumbs={crumbs} title={title} f={f}>
       <State loading={loading} error={error} />
-      {meta?.error && <div className="state err">Không đọc được tab {meta.tab}: {meta.error}</div>}
+      {meta?.error && <div className="state warn">Chưa có dữ liệu để hiển thị.</div>}
       {data && !loading && !error && (
         <div className="ov mn-page">
-          {data.warnings?.map((w: string) => <div key={w} className="state warn" style={{ marginBottom: 12 }}>{w}</div>)}
-
           <MnKpiGrid
+            tone={/ads$/.test(src) ? 'purple' : /insights$/.test(src) ? 'blue' : 'green'}
             customKey={src}
             daily={hasDaily ? data.daily : undefined}
             items={((data.kpis || []) as Metric[]).map(toKpi)}
             extra={groupItems.map(toKpi)}
           />
 
-          <div className="op-row a">
+          <div className="ov-row two">
             <Card
-              title="Xu hướng theo ngày"
+              title="Xu hướng"
               className="ov-card"
               right={cols.length > 1 ? <select value={mkey} onChange={(e) => setMetricKey(e.target.value)} aria-label="Chọn chỉ số xu hướng">{cols.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select> : undefined}
             >
@@ -155,8 +154,8 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
             </div>
           )}
 
-          <div className="op-row b2">
-            <Card title="Insights và nhận định" sub="Tính tự động theo quy tắc từ số của kỳ" className="ov-card">
+          <div className="ov-row one">
+            <Card title="Nhận định" className="ov-card">
               {insights.length ? <ul className="mn-ins">{insights.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="ov-empty">Chưa đủ số liệu để nhận định.</p>}
             </Card>
           </div>
@@ -174,15 +173,6 @@ export function SheetReportPage({ src, crumbs, title }: { src: SheetSource; crum
               </Card>
             </details>
           )}
-
-          <footer className="sp-foot">
-            <b>Ghi chú</b>
-            <ul>
-              <li>Nguồn: tab <b>{meta.tab}</b> · <a href={meta.sheetUrl} target="_blank" rel="noreferrer">mở Google Sheet</a>.</li>
-              <li>Tỉ lệ (CTR, CPC, ROI, AOV, tỉ lệ hủy…) được tính lại từ tổng của kỳ, không cộng tỉ lệ từng dòng.</li>
-              {data.hiddenZero?.length > 0 && <li>Ẩn {data.hiddenZero.length} chỉ số bằng 0 trong kỳ: {data.hiddenZero.join(', ')}.</li>}
-            </ul>
-          </footer>
         </div>
       )}
     </PageShell>

@@ -262,7 +262,7 @@ export function PageShell({ crumbs, title, children, f, compare, channels, adPla
         </div>
         <div className="top-actions">
           {channels && <span className="top-pill">{channelLabel}</span>}
-          <button type="button" className="top-pill ai-btn" onClick={triggerRefresh}>↻ Đồng bộ dữ liệu</button>
+          <button type="button" className="top-pill ai-btn" onClick={triggerRefresh}>↻ Làm mới</button>
         </div>
       </div>
       <div className="page-head">
@@ -308,40 +308,12 @@ function FreshnessBar({ f }: { f: ReturnType<typeof useFilters> }) {
   const sources = data?.sources;
   if (!sources?.length) return null;
   const end = all ? null : f.to > todayVN() ? todayVN() : f.to;
-  const plats = FRESH_PLATFORMS.map((name) => {
-    const list = sources.filter((x) => x.platform === name);
-    const has = list.some((x) => x.lastDate);
-    const date = maxIso(list.map((x) => x.dataDate ?? x.lastDate));
-    return { name, has, date };
-  });
-  const overall = maxIso(plats.map((x) => x.date));
-  const gaps = sources.filter((x) => Array.isArray(x.gaps) && x.gaps.length);
+  const overall = maxIso(sources.map((x) => x.dataDate ?? x.lastDate));
+  if (!overall) return null;
   return (
-    <>
-      <div className="fresh-bar" role="status">
-        <span>Dữ liệu đến <b>{overall ? dmyFull(overall) : 'chưa có'}</b></span>
-        {plats.map((x) => {
-          const stale = x.date && end && x.date < end;
-          return (
-            <span key={x.name} className={'fb-src' + (!x.has ? ' none' : stale ? ' stale' : '')}>
-              <i aria-hidden="true" />
-              {x.name} {!x.has ? 'chưa nhập' : x.date ? `đến ${dmy(x.date)}` : 'có dữ liệu'}
-            </span>
-          );
-        })}
-      </div>
-      {gaps.length > 0 && (
-        <div className="fresh-warn">
-          Thiếu ngày trong kỳ:{' '}
-          {gaps.map((x, i) => (
-            <span key={x.key}>
-              {i > 0 && ' · '}
-              {x.title.includes(x.platform) ? x.title : `${x.platform} ${x.title}`} thiếu {x.gaps.length} ngày ({x.gaps.slice(0, 3).map(dmy).join(', ')}{x.gaps.length > 3 ? '…' : ''})
-            </span>
-          ))}
-        </div>
-      )}
-    </>
+    <div className="fresh-bar" role="status">
+      <span>Cập nhật đến <b>{dmyFull(overall)}</b></span>
+    </div>
   );
 }
 
@@ -460,7 +432,7 @@ export function TimeLines({ data, keys, prefix, fmt = money, height = 280 }: { d
       <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef0f4" vertical={false} />
         <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} />
-        <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={92} />
+        <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={typeof window !== 'undefined' && window.innerWidth < 600 ? 70 : 92} />
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         {keys.map((k, i) => <Line key={k} type="monotone" dataKey={`${prefix}${k}`} name={k} stroke={seriesColor(k, PALETTE[i % PALETTE.length])} strokeWidth={2} dot={false} isAnimationActive={false} />)}
@@ -499,7 +471,7 @@ export function Bars({ data, x, bars, fmt = money, height = 260, rotate }: { dat
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: rotate ? 40 : 0 }}>
         <CartesianGrid stroke="#eef0f4" vertical={false} />
-        <XAxis dataKey={x} tick={{ fontSize: 11 }} interval={0} angle={rotate ? -30 : 0} textAnchor={rotate ? 'end' : 'middle'} height={rotate ? 60 : 30} />
+        <XAxis dataKey={x} tick={{ fontSize: 11 }} tickFormatter={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dmy(String(v)) : String(v))} interval={data.length > 12 ? 'preserveStartEnd' : 0} minTickGap={data.length > 12 ? 24 : 0} angle={rotate ? -30 : 0} textAnchor={rotate ? 'end' : 'middle'} height={rotate ? 60 : 30} />
         <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={92} />
         <Tooltip {...tip} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />

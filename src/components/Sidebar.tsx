@@ -64,9 +64,9 @@ export default function Sidebar() {
       icon: 'organic',
       items: [
         ['/organic', 'Tổng quan'],
-        ['/facebook/organic', 'Facebook trang'],
-        ['/youtube/organic', 'YouTube kênh'],
-        ['/video-organic', 'TikTok video'],
+        ['/facebook/organic', 'Facebook'],
+        ['/youtube/organic', 'YouTube'],
+        ['/video-organic', 'TikTok'],
       ],
     },
     {
@@ -75,11 +75,11 @@ export default function Sidebar() {
       icon: 'paid',
       items: [
         ['/paid', 'Tổng quan'],
-        ['/facebook/quang-cao', 'Facebook quảng cáo'],
-        ['/youtube/quang-cao', 'YouTube quảng cáo'],
-        ['/tiktok/gmv-max', 'TikTok quảng cáo (GMV Max)'],
-        ['/tiktok/live', 'TikTok LIVE'],
-        ['/shopee/quang-cao', 'Shopee quảng cáo'],
+        ['/facebook/quang-cao', 'Facebook'],
+        ['/youtube/quang-cao', 'YouTube'],
+        ['/tiktok/gmv-max', 'TikTok GMV Max'],
+        ['/tiktok/live', 'TikTok Live'],
+        ['/shopee/quang-cao', 'Shopee'],
       ],
     },
   ];
@@ -189,7 +189,7 @@ export default function Sidebar() {
                   ) : (
                     <Link key={href} href={linkTo(href)} className={'sub-item' + (path === href ? ' on' : '') + (isEmpty(href) ? ' empty' : '')}>
                       <span>{label}</span>
-                      {isEmpty(href) && <small className="nav-empty">chưa nhập</small>}
+                      {isEmpty(href) && <i className="nav-dot" title="Chưa có dữ liệu" />}
                     </Link>
                   ))}
                 </div>
@@ -227,7 +227,7 @@ export default function Sidebar() {
             className="side-foot-img"
           />
           <span style={{ textAlign: 'center', fontWeight: 600 }}>— Trà Dược Việt Nam —</span>
-          <span>{rowStats || (dateSpan ? dateSpan : 'Google Sheet theo nền tảng')}</span>
+          <span>{rowStats || (dateSpan ? dateSpan : 'Dữ liệu theo từng kênh')}</span>
         </div>
       </div>
     </aside>

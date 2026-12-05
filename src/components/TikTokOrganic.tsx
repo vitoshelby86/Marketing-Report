@@ -30,18 +30,18 @@ export function TikTokOrganicPage() {
     : [];
 
   return (
-    <PageShell crumbs={['Organic', 'TikTok video']} title="Hiệu suất video Organic TikTok">
+    <PageShell crumbs={['Organic', 'TikTok']} title="TikTok">
       <State loading={loading} error={error} empty={!loading && !error && false} />
       {data?.error && <div className="state err">{data.error}</div>}
       {data && t && (
         <div className="ov mn-page">
-          <MnKpiGrid customKey="tt_organic" items={kpis} />
+          <MnKpiGrid tone="blue" customKey="tt_organic" items={kpis} />
 
-          <div className="op-row a">
+          <div className="ov-row two">
             <Card className="ov-card" title="GMV theo nhà sáng tạo" sub="Kênh / tài khoản đăng video">
               <Bars data={data.byCreator} x="label" fmt={int} bars={[{ key: 'gmv', name: 'GMV', color: '#15803d' }]} />
             </Card>
-            <Card className="ov-card" title="GMV trực tiếp và gián tiếp" sub="Phân tách GMV đến từ video">
+            <Card className="ov-card" title="GMV trực tiếp và gián tiếp">
               <Donut
                 data={[
                   { name: 'Trực tiếp', value: t.gmv_direct },
@@ -54,7 +54,7 @@ export function TikTokOrganicPage() {
             </Card>
           </div>
 
-          <Card title="So sánh nhà sáng tạo" sub="Tính từ tổng lượt xem, tương tác, GMV của từng kênh">
+          <Card title="So sánh nhà sáng tạo">
             <DataTable
               first={{ key: 'label', label: 'Nhà sáng tạo' }}
               rows={data.byCreator}
@@ -72,7 +72,7 @@ export function TikTokOrganicPage() {
             />
           </Card>
 
-          <Card title="Hiệu suất theo tháng đăng video" sub="Gom theo tháng video được đăng; số liệu là cộng dồn trong kỳ báo cáo của file">
+          <Card title="Hiệu suất theo tháng đăng video">
             <Bars
               data={data.byMonth.map((m: any) => ({ ...m, name: fmtMonth(m.label) }))}
               x="name"
@@ -94,7 +94,7 @@ export function TikTokOrganicPage() {
             />
           </Card>
 
-          <Card title="Chi tiết từng video" sub={`${int(data.videos.length)} video · sắp xếp mặc định theo GMV; bấm tiêu đề cột để đổi`}>
+          <Card title="Chi tiết từng video">
             <DataTable
               search
               maxRows={200}
@@ -117,13 +117,6 @@ export function TikTokOrganicPage() {
               ]}
             />
           </Card>
-          <footer className="sp-foot">
-            <b>Ghi chú</b>
-            <ul>
-              <li>Số liệu video cộng dồn trong <b>{rangeText}</b> (không chia theo ngày nên không áp dụng bộ lọc ngày). Trong {int(t.videos)} video có <b>{int(t.videos_with_orders)}</b> video ra đơn, tạo <b>{money(t.gmv)}₫</b> GMV; video đứng đầu chiếm <b>{pct(t.gmv > 0 ? (data.videos[0].gmv / t.gmv) * 100 : 0)}</b> tổng GMV.</li>
-              {data.withDiagnosisIssue > 0 && <li>Có <b>{int(data.withDiagnosisIssue)}</b> video bị TikTok gắn cảnh báo ở cột Chẩn đoán: {data.diagnosis.filter((d: any) => !/không có vấn đề/i.test(d.label)).map((d: any) => `${d.label} (${int(d.c)})`).join(', ')}.</li>}
-            </ul>
-          </footer>
         </div>
       )}
     </PageShell>

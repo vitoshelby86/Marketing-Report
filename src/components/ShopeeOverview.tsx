@@ -88,22 +88,22 @@ export function ShopeeOverviewPage() {
   };
 
   return (
-    <PageShell crumbs={['Paid Media', 'Shopee quảng cáo']} title="Shopee quảng cáo" f={f} compare>
+    <PageShell crumbs={['Paid Media', 'Shopee']} title="Shopee" f={f} compare>
       <State loading={loading} error={error} />
       {data && (
         <div className="ov sp">
 
           <div className="ov-kpis sp-kpis">
-            <OvKpi tone="orange" icon="#" label="Số đơn hàng" value={fv('int', kpi('orders').cur)} cur={kpi('orders').cur} prev={kpi('orders').prev} spark={null} sk="total" />
-            <OvKpi tone="green" icon="₫" label="Doanh số (người mua thanh toán)" value={fv('vnd', kpi('revenue').cur)} cur={kpi('revenue').cur} prev={kpi('revenue').prev} spark={null} sk="total" />
+            <OvKpi tone="purple" icon="#" label="Số đơn hàng" value={fv('int', kpi('orders').cur)} cur={kpi('orders').cur} prev={kpi('orders').prev} spark={null} sk="total" />
+            <OvKpi tone="purple" icon="₫" label="Doanh số (người mua thanh toán)" value={fv('vnd', kpi('revenue').cur)} cur={kpi('revenue').cur} prev={kpi('revenue').prev} spark={null} sk="total" />
             <OvKpi tone="purple" icon="↗" label="Chi phí quảng cáo" value={fv('vnd', kpi('spend').cur)} cur={kpi('spend').cur} prev={kpi('spend').prev} spark={null} sk="total" lower />
-            <OvKpi tone="teal" icon="✓" label="Quyết toán về ví" value={fv('vnd', kpi('settle').cur)} cur={kpi('settle').cur} prev={kpi('settle').prev} spark={null} sk="total" />
+            <OvKpi tone="purple" icon="✓" label="Quyết toán về ví" value={fv('vnd', kpi('settle').cur)} cur={kpi('settle').cur} prev={kpi('settle').prev} spark={null} sk="total" />
             {extraKpis.map((r: any) => (
               <OvKpi key={r.label} tone="blue" icon="◎" label={r.label} value={fv(r.fmt, r.cur)} cur={r.cur} prev={r.prev} spark={null} sk="total" lower={/hủy|hoàn|chi phí \/|acos/i.test(r.label)} />
             ))}
           </div>
 
-          <div className="sp-row">
+          <div className="ov-row r1">
             <Card
               title="Xu hướng theo ngày"
               className="ov-card"
@@ -186,7 +186,7 @@ export function ShopeeOverviewPage() {
               </Card>
             ))}
             {prodDim && (
-              <Card title="Top 5 sản phẩm" sub={prodDim.source} className="ov-card sp-gcard">
+              <Card title="Top 5 sản phẩm" className="ov-card sp-gcard">
                 <table className="sp-top">
                   <thead><tr><th>#</th><th>Sản phẩm</th>{prodDim.cols.slice(0, 2).map((c: any) => <th key={c.key}>{c.label}</th>)}</tr></thead>
                   <tbody>
@@ -277,14 +277,14 @@ export function ShopeeOverviewPage() {
 
           {tab === 'insight' && (
             <div className="sp-ins">
-              <Card title="Nhận định từ số liệu" className="ov-card">
+              <Card title="Nhận định" className="ov-card">
                 {data.insights.length ? (
                   <ul className="ov-ins">
                     {data.insights.map((x: string, i: number) => <li key={x}><span className={'ov-ins-ic i' + (i % 4)}>{['↗', '★', '◎', '✓'][i % 4]}</span>{x}</li>)}
                   </ul>
                 ) : <p className="ov-empty">Chưa đủ số liệu trong kỳ để nhận định.</p>}
               </Card>
-              <Card title="Phân tích theo từng chiều" sub="Mọi cột chia nhóm của 3 tab; mở từng mục để xem 10 dòng đứng đầu" className="ov-card">
+              <Card title="Phân tích theo từng chiều" className="ov-card">
                 {data.dims.map((d: any) => (
                   <details key={d.source + d.title} className="sp-dim">
                     <summary>{d.source} · {d.title} <small>({d.total})</small></summary>
@@ -306,15 +306,6 @@ export function ShopeeOverviewPage() {
               </Card>
             </div>
           )}
-          <footer className="sp-foot">
-            <b>Ghi chú</b>
-            <ul>
-              <li>Dữ liệu lấy trực tiếp từ 3 tab Shopee_Orders, Shopee_Finance, Shopee_Ads{data.sheetUrl ? <> · <a href={data.sheetUrl} target="_blank" rel="noreferrer">Mở Google Sheet</a></> : null}.</li>
-              <li>Quảng cáo Shopee được nhập theo tháng, không có số theo ngày nên không nằm trong bảng so sánh theo ngày.</li>
-              <li>Tỉ lệ (CTR, CPC, ROI, AOV, tỉ lệ hủy…) được tính lại từ tổng của kỳ, không cộng tỉ lệ từng dòng.</li>
-              {(data.notes || []).map((n: string) => <li key={n}>{n}</li>)}
-            </ul>
-          </footer>
         </div>
       )}
     </PageShell>

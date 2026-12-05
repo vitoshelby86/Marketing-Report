@@ -42,33 +42,15 @@ const col = (key: string, label: string, fmt: (v: number | null) => string, extr
 const channelCol = { key: 'channel', label: 'Kênh', fmt: (v: string, r: any) => <Link href={r.href}>{v}</Link> };
 
 /** Ghi chú cách tính, đặt ngay dưới thẻ KPI để người xem thấy cạnh con số. `keep` lọc ghi chú liên quan tới trang. */
-function Notes({ list, keep }: { list?: string[]; keep?: (n: string) => boolean }) {
-  const shown = (list || []).filter((n) => !keep || keep(n));
-  if (!shown.length) return null;
-  return (
-    <div className="kpi-notes" role="note">
-      {shown.map((n) => <p key={n}>{n}</p>)}
-    </div>
-  );
+function Notes(_: { list?: string[]; keep?: (n: string) => boolean }) {
+  return null; // ghi chú hệ thống không hiển thị cho người xem
 }
 
 const isFxNote = (n: string) => n.includes('quy đổi');
 
 /** Cột dữ liệu dùng cho từng kênh: thu gọn mặc định, dành cho người nhập liệu kiểm tra. */
-function Sources({ rows }: { rows: { channel: string; source: string }[] }) {
-  return (
-    <details className="card src-details">
-      <summary>Nguồn dữ liệu từng kênh</summary>
-      <ul className="kv">
-        {rows.map((r) => (
-          <li key={r.channel}>
-            <b>{r.channel}</b>
-            <span>{r.source}</span>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
+function Sources(_: { rows: { channel: string; source: string }[] }) {
+  return null;
 }
 
 /** Số theo ngày cộng các kênh đang chọn (khoá `tên::Kênh`), kèm đường kỳ trước nếu có. */
@@ -158,8 +140,8 @@ function GoalCard({ f, mix, t, channel }: { f: { from: string; to: string; range
     return (
       <p className="goal-note">
         {data.found
-          ? <>Mục tiêu {label}: tab {data.tab} (Sheet {data.where}) chưa có dòng cho tháng này.</>
-          : <>Chưa có mục tiêu tháng {label}. Thêm tab <b>Muc_tieu</b> (Tháng, Kênh, Mục tiêu doanh thu, Ngân sách quảng cáo) vào một Sheet kênh để theo dõi tiến độ.</>}
+          ? <>Chưa đặt mục tiêu cho tháng {label}.</>
+          : <>Chưa đặt mục tiêu cho tháng {label}.</>}
       </p>
     );
   }
@@ -190,7 +172,7 @@ function GoalCard({ f, mix, t, channel }: { f: { from: string; to: string; range
     );
   };
   return (
-    <Card title={`Mục tiêu tháng ${label}`} sub={`Từ tab ${data.tab} (Sheet ${data.where})${f.range === 'month' ? ` · vạch đen là tiến độ thời gian: đã qua ${dayNow}/${daysInMonth} ngày` : ''}`}>
+    <Card title={`Mục tiêu tháng ${label}`} sub={f.range === 'month' ? `Đã qua ${dayNow}/${daysInMonth} ngày (vạch đen)` : undefined}>
       <div className="goal-list">
         {sorted.map((it) => {
           const a = actualOf(it.channel);
@@ -247,7 +229,7 @@ const TONES: Record<string, { c: string; bg: string }> = {
   rose: { c: '#e11d48', bg: '#fff1f2' },
 };
 
-export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower, sub }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean; sub?: string }) {
+export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower, sub }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean; sub?: React.ReactNode }) {
   const { c, bg } = TONES[tone];
   const d = cur != null && prev != null ? deltaPct(cur, prev) : null;
   return (
@@ -342,7 +324,7 @@ export function ChannelOverviewPage() {
   ];
 
   return (
-    <PageShell crumbs={['Tổng quan']} title={`Tổng quan hiệu quả kinh doanh · ${channelLabel}`} f={f} channels>
+    <PageShell crumbs={['Tổng quan']} title="Tổng quan" f={f} channels>
       <State loading={loading} error={error} />
       {t && (
         <div className="ov">
@@ -367,7 +349,7 @@ export function ChannelOverviewPage() {
           </div>
           {/* ---- Hàng 1: xu hướng, cơ cấu, hiệu quả theo kênh ---- */}
           <div className="ov-row r1">
-            <Card title="Xu hướng hiệu quả Marketing" sub="Cột: doanh thu Organic, Paid và chi phí · đường: ROI Paid Media" className="ov-card">
+            <Card title="Xu hướng hiệu quả Marketing" className="ov-card">
               {hasDaily ? <TrendChart series={series} /> : <p className="ov-empty">Cần ít nhất 2 ngày có số liệu để vẽ xu hướng.</p>}
             </Card>
             <Card title="Cơ cấu doanh thu" className="ov-card">
@@ -417,7 +399,7 @@ export function ChannelOverviewPage() {
 
           {/* ---- Hàng 2: bảng chi tiết, doanh thu theo kênh, nhận định ---- */}
           <div className="ov-row r2">
-            <Card title="Chi tiết theo kênh" sub={pt ? 'Kèm % thay đổi so với kỳ trước · bấm tên kênh để xem chi tiết' : 'Bấm tên kênh để xem chi tiết'} className="ov-card ov-table">
+            <Card title="Chi tiết theo kênh" className="ov-card ov-table">
               <DataTable
                 first={{
                   key: 'channel',
@@ -462,7 +444,7 @@ export function ChannelOverviewPage() {
                 </ResponsiveContainer>
               ) : <p className="ov-empty">Chưa có doanh thu trong kỳ.</p>}
             </Card>
-            <Card title="Insights và nhận định" className="ov-card">
+            <Card title="Nhận định" className="ov-card">
               <ul className="ov-ins">
                 {buildPoints(mix, t, pt).map((x, i) => (
                   <li key={x}><span className={'ov-ins-ic i' + (i % 4)}>{['↗', '★', '◎', '✓'][i % 4]}</span>{x}</li>
@@ -508,7 +490,7 @@ function ChannelPicker({ p }: { p: ReturnType<typeof usePicked> }) {
           <button key={ch} type="button" className={'ch-pill' + (on ? ' on' : '')} aria-pressed={on} onClick={() => p.toggle(ch)}>
             <span className="ch-dot" style={{ background: on ? '#86efac' : color }} />
             {ch}
-            {!p.filled.includes(ch) && <small className="pick-empty">chưa nhập</small>}
+            {!p.filled.includes(ch) && <i className="pick-dot" title="Chưa có dữ liệu" />}
           </button>
         );
       })}
@@ -535,7 +517,7 @@ function biggestMove(rows: any[], key: string, hasPrev: boolean) {
 
 function Points({ list }: { list: string[] }) {
   return (
-    <Card title="Điểm chính" sub="Tính tự động từ số liệu các kênh đang chọn">
+    <Card title="Điểm chính">
       <ul className="ov-points">{list.map((x) => <li key={x}>{x}</li>)}</ul>
     </Card>
   );
@@ -586,7 +568,7 @@ export function OrganicComparePage() {
   const p = usePicked(data);
   const rows = p.keep(data?.organic || []);
   return (
-    <PageShell crumbs={['Organic', 'Tổng quan']} title="Tổng quan Organic" f={f}>
+    <PageShell crumbs={['Organic', 'Tổng quan']} title="Organic" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <>
@@ -612,7 +594,7 @@ export function OrganicComparePage() {
           })()}
           <Notes list={data.notes} keep={(n) => !isFxNote(n)} />
           {rows.length > 0 && <Points list={organicPoints(rows, !!data.prevRange)} />}
-          <Card title="Bảng so sánh kênh Organic" sub='Ô "—" là kênh không có cột đó trong Sheet'>
+          <Card title="Bảng so sánh kênh Organic">
             <DataTable
               first={channelCol}
               rows={rows}
@@ -629,7 +611,7 @@ export function OrganicComparePage() {
             />
           </Card>
           <div className="grid2">
-            <Card title="Doanh thu Organic theo ngày" sub={`Kênh đang chọn có số theo ngày; video TikTok không có số theo ngày${data.prevRange ? ' · nét đứt là kỳ trước' : ''}`}>
+            <Card title="Doanh thu Organic theo ngày">
               {data.daily.some((d: any) => d['Doanh thu organic']) ? <TimeLines data={byPicked(data.daily, ['Doanh thu organic'], p.sel)} keys={['Doanh thu organic']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa có doanh thu Organic theo ngày trong kỳ.</p>}
             </Card>
             <Card title="Tỉ trọng doanh thu Organic">
@@ -676,7 +658,7 @@ export function PaidComparePage() {
           })()}
           <Notes list={data.notes} keep={isFxNote} />
           {rows.length > 0 && <Points list={paidPoints(rows, !!data.prevRange)} />}
-          <Card title="Bảng so sánh kênh quảng cáo" sub="CTR, CPC, CPM, CPA và ROI tính lại từ tổng của kỳ">
+          <Card title="Bảng so sánh kênh quảng cáo">
             <DataTable
               first={channelCol}
               rows={rows}
@@ -696,7 +678,7 @@ export function PaidComparePage() {
             />
           </Card>
           <div className="grid2">
-            <Card title="Chi phí và doanh thu quảng cáo theo ngày" sub={`Các kênh đang chọn${data.prevRange ? ' · nét đứt là kỳ trước' : ''}`}>
+            <Card title="Chi phí và doanh thu quảng cáo theo ngày">
               {data.daily.length > 1 ? <TimeLines data={byPicked(data.daily, ['Chi phí quảng cáo', 'Doanh thu quảng cáo'], p.sel)} keys={['Chi phí quảng cáo', 'Doanh thu quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa đủ số theo ngày trong kỳ.</p>}
             </Card>
             <Card title="Tỉ trọng chi phí">
@@ -738,7 +720,7 @@ export function SalesComparePage() {
   const od = sumK(rows, 'orders'), cc = sumK(rows, 'cancelled'), rv = sumK(rows, 'revenue');
   const pod = sumPrev(rows, 'orders', hp), pcc = sumPrev(rows, 'cancelled', hp), prv = sumPrev(rows, 'revenue', hp);
   return (
-    <PageShell crumbs={['Bán hàng', 'Tổng quan']} title="Tổng quan bán hàng" f={f}>
+    <PageShell crumbs={['Bán hàng']} title="Bán hàng" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <div className="ov mn-page">
@@ -757,8 +739,8 @@ export function SalesComparePage() {
               ]}
             />
           )}
-          <div className="op-row a">
-            <Card className="ov-card" title="Doanh thu đơn hàng theo ngày" sub={`Đơn không hủy, các kênh đang chọn${hp ? ' · nét đứt là kỳ trước' : ''}`}>
+          <div className="ov-row two">
+            <Card className="ov-card" title="Doanh thu đơn hàng theo ngày">
               {data.daily.length > 1 ? <TimeLines data={byPicked(data.daily, ['Doanh thu'], p.sel)} keys={['Doanh thu']} prefix="" fmt={(v) => `${int(v)}₫`} /> : <p className="page-sub">Chưa đủ số theo ngày trong kỳ.</p>}
             </Card>
             <Card className="ov-card" title="Tỉ trọng doanh thu đơn hàng">
@@ -779,7 +761,7 @@ export function SalesComparePage() {
               ]}
             />
           </Card>
-          {rows.length > 0 && <Card className="ov-card" title="Insights và nhận định" sub="Tính tự động theo quy tắc từ số của kỳ"><Points list={salesPoints(rows, hp)} /></Card>}
+          {rows.length > 0 && <Card className="ov-card" title="Nhận định"><Points list={salesPoints(rows, hp)} /></Card>}
           <Sources rows={rows} />
         </div>
       )}
@@ -791,11 +773,10 @@ export function SalesComparePage() {
 export { usePicked, ChannelPicker, Notes, Sources, kd, sumK, sumPrev, ratio, pairRatio, totalRow, col, channelCol, vnd, num, rate, times, isFxNote, byPicked };
 
 
-export type MnKpi = { label: string; icon: string; value: string; cur?: number | null; prev?: number | null; sk?: string; lower?: boolean; sub?: string };
-const MN_TONES = ['green', 'blue', 'orange', 'purple', 'rose', 'teal'];
+export type MnKpi = { label: string; icon: string; value: string; cur?: number | null; prev?: number | null; sk?: string; lower?: boolean; sub?: React.ReactNode; lowerBetter?: boolean; note?: React.ReactNode };
 
 /** Lưới KPI kiểu tổng quan: thẻ phẳng, mũi tên tăng giảm, sparkline khi có số theo ngày; vẫn áp cài đặt chỉ số theo customKey. */
-export function MnKpiGrid({ items, extra = [], daily, customKey }: { items: MnKpi[]; extra?: MnKpi[]; daily?: any[]; customKey?: string }) {
+export function MnKpiGrid({ items, extra = [], daily, customKey, tone = 'green' }: { items: MnKpi[]; extra?: MnKpi[]; daily?: any[]; customKey?: string; tone?: string }) {
   const all = [...items, ...extra].filter((k, i, a) => a.findIndex((x) => x.label === k.label) === i);
   const labels = all.map((k) => k.label);
   const defOn = items.map((k) => k.label);
@@ -805,10 +786,12 @@ export function MnKpiGrid({ items, extra = [], daily, customKey }: { items: MnKp
   }, [customKey, labels.join('|'), defOn.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = customKey ? lay.visible.map((l) => all.find((k) => k.label === l)).filter(Boolean) as MnKpi[] : items;
   if (customKey && !shown.length) return <p className="page-sub" style={{ margin: '0 0 14px' }}>Đã tắt hết chỉ số của trang này trong Cài đặt.</p>;
+  const n = shown.length;
+  const cols = n >= 7 ? 4 : Math.min(Math.max(n, 1), 6);
   return (
-    <div className="ov-kpis op-kpis">
-      {shown.map((k, i) => (
-        <OvKpi key={k.label} tone={MN_TONES[i % MN_TONES.length]} icon={k.icon} label={k.label} value={k.value} cur={k.cur ?? null} prev={k.prev ?? null} spark={daily && daily.length > 1 && k.sk ? daily : null} sk={(k.sk || 'total') as any} lower={k.lower} sub={k.sub} />
+    <div className="ov-kpis mn" style={{ ['--kc' as any]: cols }}>
+      {shown.map((k) => (
+        <OvKpi key={k.label} tone={tone} icon={k.icon} label={k.label} value={k.value} cur={k.cur ?? null} prev={k.prev ?? null} spark={daily && daily.length > 1 && k.sk ? daily : null} sk={(k.sk || 'total') as any} lower={k.lower ?? k.lowerBetter} sub={k.sub ?? k.note} />
       ))}
     </div>
   );

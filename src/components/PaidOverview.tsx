@@ -1,8 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Card, DataTable, KpiGrid, PageShell, State, useFetch, useFilters } from './kit';
-import { ChannelPicker, Notes, Sources, channelCol, col, isFxNote, kd, num, pairRatio, rate, ratio, short, sumK, sumPrev, times, totalRow, usePicked, vnd } from './Channels';
+import { Card, DataTable, PageShell, State, useFetch, useFilters } from './kit';
+import { ChannelPicker, MnKpiGrid, Notes, Sources, channelCol, col, isFxNote, kd, num, pairRatio, rate, ratio, short, sumK, sumPrev, times, totalRow, usePicked, vnd } from './Channels';
 import { dec, int, pct } from './format';
 import { channelColor } from '@/lib/metrics';
 
@@ -282,7 +282,7 @@ export function PaidOverviewPage() {
   if (chans.includes('Shopee')) noteList.push('Quảng cáo Shopee được nhập theo tháng (ngày đầu kỳ), nên biểu đồ theo ngày dồn số Shopee vào ngày đầu của tháng.');
 
   return (
-    <PageShell crumbs={['Paid Media', 'Tổng quan']} title="Tổng quan Paid Media" f={f}>
+    <PageShell crumbs={['Paid Media', 'Tổng quan']} title="Paid Media" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <div className="pd">
@@ -290,10 +290,10 @@ export function PaidOverviewPage() {
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           {rows.length > 0 && (
             <>
-              <KpiGrid customKey="ov_paid" items={kpiItems} extra={kpiExtra} />
+              <MnKpiGrid tone="purple" customKey="ov_paid" items={kpiItems as any} extra={kpiExtra as any} />
 
-              <div className="pd-row a">
-                <Card title="Doanh thu và chi phí theo ngày" sub={cumOn ? 'Lũy kế từ đầu tháng: thực tế, mục tiêu, dự báo' : data.hasPrevDaily ? 'Nét đứt đỏ: kỳ so sánh' : undefined} right={<div className="pd-tools">{month ? <Seg value={cum ? 'cum' : 'day'} onChange={(v) => setCum(v === 'cum')} options={[['cum', 'Lũy kế'], ['day', 'Theo ngày']]} label="Kiểu biểu đồ" /> : null}<Seg value={tab} onChange={setTab} options={TREND_TABS as any} label="Chỉ số biểu đồ" /></div>} className="ov-card pd-chartcard">
+              <div className="ov-row r1">
+                <Card title="Doanh thu và chi phí theo ngày" right={<div className="pd-tools">{month ? <Seg value={cum ? 'cum' : 'day'} onChange={(v) => setCum(v === 'cum')} options={[['cum', 'Lũy kế'], ['day', 'Theo ngày']]} label="Kiểu biểu đồ" /> : null}<Seg value={tab} onChange={setTab} options={TREND_TABS as any} label="Chỉ số biểu đồ" /></div>} className="ov-card pd-chartcard">
                   {chart.length > 1 ? (
                     <ResponsiveContainer width="100%" height={250}>
                       <LineChart data={chart} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
@@ -314,7 +314,7 @@ export function PaidOverviewPage() {
                 <Card title={month ? `Tổng quan mục tiêu tháng ${String(mm).padStart(2, '0')}/${yy}` : 'Tổng quan mục tiêu tháng'} className="ov-card">
                   {!month ? <p className="ov-empty">Chọn một tháng (từ ngày 1) để xem tiến độ so với mục tiêu.</p>
                     : !tg ? <p className="ov-empty">Đang đọc mục tiêu…</p>
-                    : !(goalRev || goalBudget) ? <p className="ov-empty">Chưa có mục tiêu tháng này. Thêm tab <b>Muc_tieu</b> (Tháng, Kênh, Mục tiêu doanh thu, Ngân sách quảng cáo) vào một Sheet kênh.</p>
+                    : !(goalRev || goalBudget) ? <p className="ov-empty">Chưa đặt mục tiêu cho tháng này.</p>
                     : (
                       <>
                         <ul className="pd-goals">
@@ -337,11 +337,11 @@ export function PaidOverviewPage() {
                       </table>
                       {needMsgs.map((m) => <div key={m.text} className={m.bad ? 'pd-alert' : 'pd-ok'}>{m.text}</div>)}
                     </>
-                  ) : <p className="ov-empty">{month && live ? 'Chưa có mục tiêu tháng này hoặc đã hết tháng.' : 'Chỉ hiện khi xem "Tháng này" và có mục tiêu trong tab Muc_tieu.'}</p>}
+                  ) : <p className="ov-empty">{month && live ? 'Chưa có mục tiêu tháng này hoặc đã hết tháng.' : 'Chỉ hiện khi xem "Tháng này" và đã đặt mục tiêu.'}</p>}
                 </Card>
               </div>
 
-              <div className="pd-row b">
+              <div className="ov-row four">
                 <Card title="Tỉ trọng chi phí Ads" right={<Seg value={d1} onChange={setD1} options={[['channel', 'Theo kênh'], ['campaign', 'Theo chiến dịch']]} label="Cách chia chi phí" />} className="ov-card">
                   <ShareDonut data={slices1} center={short(sp)} sub="Tổng chi phí" />
                 </Card>
@@ -371,8 +371,8 @@ export function PaidOverviewPage() {
                 </Card>
               </div>
 
-              <div className="pd-row c">
-                <Card title="Hiệu suất theo kênh" sub="CTR, CPC, CPM, chi phí / chuyển đổi, AOV và ROI tính lại từ tổng của kỳ" right={<button type="button" className="ghost" onClick={exportCsv}>Xuất CSV</button>} className="ov-card">
+              <div className="ov-row two">
+                <Card title="Hiệu suất theo kênh" right={<button type="button" className="ghost" onClick={exportCsv}>Xuất CSV</button>} className="ov-card">
                   <DataTable
                     first={channelCol}
                     rows={tableRows}
@@ -397,7 +397,7 @@ export function PaidOverviewPage() {
                     ]}
                   />
                 </Card>
-                <Card title="Nhận định điều hành" sub="Tính tự động theo quy tắc từ số của kỳ, không phải kết luận cuối" className="ov-card">
+                <Card title="Nhận định" className="ov-card">
                   <p className="pd-headline">{headline}</p>
                   <div className="pd-ins">
                     <div className="bad"><h4>Vấn đề chính</h4>{insight.problems.length ? <ul>{insight.problems.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Chưa thấy vấn đề rõ ràng trong số liệu.</p>}</div>

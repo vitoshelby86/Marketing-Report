@@ -56,7 +56,7 @@ export function OrganicOverviewPage() {
   if (rpk != null && prpk != null && rpk !== prpk) extra.push(`Doanh thu trên 1.000 lượt xem ${rpk > prpk ? 'tăng' : 'giảm'} từ ${int(prpk)}₫ lên ${int(rpk)}₫.`);
 
   return (
-    <PageShell crumbs={['Organic', 'Tổng quan']} title="Tổng quan Organic" f={f}>
+    <PageShell crumbs={['Organic', 'Tổng quan']} title="Organic" f={f}>
       <State loading={loading} error={error} />
       {data && (
         <div className="ov op">
@@ -65,11 +65,12 @@ export function OrganicOverviewPage() {
           {rows.length > 0 && (
             <>
               <MnKpiGrid
+                tone="blue"
                 customKey="ov_organic"
                 daily={hasSeries ? series : undefined}
                 items={[
-                  { label: 'Doanh thu Organic', icon: '₫', value: vnd(rev || null), cur: rev || null, prev: pr, sk: 'revenue' },
-                  { label: 'Đơn Organic', icon: '#', value: num(ord || null), cur: ord || null, prev: po },
+                  { label: 'Doanh thu', icon: '₫', value: vnd(rev || null), cur: rev || null, prev: pr, sk: 'revenue' },
+                  { label: 'Đơn hàng', icon: '#', value: num(ord || null), cur: ord || null, prev: po },
                   { label: 'Lượt xem', icon: '↗', value: num(views || null), cur: views || null, prev: pv, sk: 'views' },
                   { label: 'Tương tác', icon: '☺', value: num(eng || null), cur: eng || null, prev: pe },
                   { label: 'Tỉ lệ tương tác', icon: '%', value: rate(er), cur: er, prev: per, sub: 'Tương tác / lượt xem' },
@@ -78,9 +79,9 @@ export function OrganicOverviewPage() {
                 extra={[{ label: 'Doanh thu / 1.000 lượt xem', icon: '↗', value: vnd(rpk), cur: rpk, prev: prpk }]}
               />
 
-              <div className="op-row a">
+              <div className="ov-row r1">
                 <Card
-                  title="Xu hướng hiệu quả Organic"
+                  title="Xu hướng"
                   className="ov-card"
                   right={
                     <div className="pd-seg" role="tablist" aria-label="Chỉ số biểu đồ">
@@ -97,23 +98,16 @@ export function OrganicOverviewPage() {
                         <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => short(v)} tick={{ fontSize: 11 }} width={54} axisLine={false} tickLine={false} />
                         <Tooltip formatter={(v: any, n: any) => (n === 'Doanh thu' ? `${int(Number(v))}₫` : int(Number(v)))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
                         <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
-                        {metric === 'revenue' ? (
-                          <>
-                            <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#2563eb" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                            <Line yAxisId="r" type="monotone" dataKey="views" name="Lượt xem" stroke="#7c3aed" strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
-                          </>
-                        ) : (
-                          <>
-                            <Bar yAxisId="l" dataKey="views" name="Lượt xem" fill="#e11d48" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                            <Line yAxisId="r" type="monotone" dataKey="revenue" name="Doanh thu" stroke="#2563eb" strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />
-                          </>
-                        )}
+                        {metric === 'revenue' && <Bar yAxisId="l" dataKey="revenue" name="Doanh thu" fill="#2563eb" radius={[4, 4, 0, 0]} isAnimationActive={false} />}
+                        {metric === 'revenue' && <Line yAxisId="r" type="monotone" dataKey="views" name="Lượt xem" stroke="#7c3aed" strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />}
+                        {metric !== 'revenue' && <Bar yAxisId="l" dataKey="views" name="Lượt xem" fill="#e11d48" radius={[4, 4, 0, 0]} isAnimationActive={false} />}
+                        {metric !== 'revenue' && <Line yAxisId="r" type="monotone" dataKey="revenue" name="Doanh thu" stroke="#2563eb" strokeWidth={2} dot={{ r: 2.5 }} isAnimationActive={false} />}
                       </ComposedChart>
                     </ResponsiveContainer>
                   ) : <p className="ov-empty">Chưa có số theo ngày trong kỳ (video TikTok chỉ có số cộng dồn).</p>}
                 </Card>
 
-                <Card title="Cơ cấu doanh thu Organic" className="ov-card">
+                <Card title="Cơ cấu doanh thu" className="ov-card">
                   {revTotal > 0 ? (
                     <div className="pd-donut">
                       <div className="ov-donut-chart">
@@ -134,7 +128,7 @@ export function OrganicOverviewPage() {
                   ) : <p className="ov-empty">Chưa có doanh thu Organic trong kỳ.</p>}
                 </Card>
 
-                <Card title="Hiệu quả theo kênh" sub="Doanh thu Organic và tăng giảm so với kỳ trước" className="ov-card">
+                <Card title="Hiệu quả theo kênh" className="ov-card">
                   <ul className="op-ch">
                     {topRows.map((r, i) => {
                       const g = growth(r);
@@ -149,8 +143,8 @@ export function OrganicOverviewPage() {
                 </Card>
               </div>
 
-              <div className="op-row b">
-                <Card title="Chi tiết theo kênh" sub='Ô "—" là kênh không có cột đó trong Sheet' className="ov-card">
+              <div className="ov-row r2">
+                <Card title="Chi tiết theo kênh" className="ov-card">
                   <DataTable
                     first={channelCol}
                     rows={rows}
@@ -181,7 +175,7 @@ export function OrganicOverviewPage() {
                     </ResponsiveContainer>
                   ) : <p className="ov-empty">Chưa có lượt xem trong kỳ.</p>}
                 </Card>
-                <Card title="Insights và nhận định" sub="Tính tự động theo quy tắc từ số của kỳ" className="ov-card">
+                <Card title="Nhận định" className="ov-card">
                   <Points list={[...organicPoints(rows, hp), ...extra]} />
                 </Card>
               </div>
