@@ -67,7 +67,6 @@ export default function Sidebar() {
         ['/facebook/organic', 'Facebook trang'],
         ['/youtube/organic', 'YouTube kênh'],
         ['/video-organic', 'TikTok video'],
-        ['/shopee/live-video', 'Shopee Live & Video'],
       ],
     },
     {
@@ -93,7 +92,7 @@ export default function Sidebar() {
   const SRC_OF: Record<string, string> = {
     '/tiktok/don-hang': 'tt_orders', '/shopee/don-hang': 'sp_orders', '/facebook/don-hang': 'fb_orders', '/youtube/don-hang': 'yt_orders',
     '/tiktok/tai-chinh': 'tt_finance', '/shopee/tai-chinh': 'sp_finance',
-    '/facebook/organic': 'fb_insights', '/youtube/organic': 'yt_insights', '/video-organic': 'tt_organic', '/shopee/live-video': 'sp_live',
+    '/facebook/organic': 'fb_insights', '/youtube/organic': 'yt_insights', '/video-organic': 'tt_organic',
     '/facebook/quang-cao': 'fb_ads', '/youtube/quang-cao': 'yt_ads', '/tiktok/gmv-max': 'tt_gmv', '/tiktok/live': 'tt_live', '/shopee/quang-cao': 'sp_ads',
   };
   const [hasData, setHasData] = useState<Record<string, boolean> | null>(null);

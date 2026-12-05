@@ -7,6 +7,7 @@ export default {
   async redirects() {
     return [
       { source: '/ban-hang', destination: '/don-hang', permanent: false },
+      { source: '/shopee/live-video', destination: '/organic', permanent: false },
       ...OLD_PAGES.map((p) => ({ source: `/${p}`, destination: '/tong-quan', permanent: false })),
     ];
   },

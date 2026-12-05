@@ -42,7 +42,6 @@ const PAGES: { group: string; items: { key: string; title: string; href: string 
       { key: 'fb_insights', title: 'Facebook trang', href: '/facebook/organic' },
       { key: 'yt_insights', title: 'YouTube kênh', href: '/youtube/organic' },
       { key: 'tt_organic', title: 'TikTok video', href: '/video-organic' },
-      { key: 'sp_live', title: 'Shopee Live & Video', href: '/shopee/live-video' },
     ],
   },
   {

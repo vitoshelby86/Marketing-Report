@@ -56,7 +56,7 @@ function addDay(acc: DayAcc, date: string, key: string, v: number, ch: string) {
 async function collect(q: ChannelQuery) {
   if (q.refresh) await loadDataset(null, null, null, true);
   const base = { from: q.from, to: q.to };
-  const [fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spLive, spOrd, ttGmv, ttOrd, ds] = await Promise.all([
+  const [fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spOrd, ttGmv, ttOrd, ds] = await Promise.all([
     buildSourceReport({ src: 'fb_ads', ...base }),
     buildSourceReport({ src: 'fb_insights', ...base }),
     buildSourceReport({ src: 'fb_orders', ...base }),
@@ -64,7 +64,6 @@ async function collect(q: ChannelQuery) {
     buildSourceReport({ src: 'yt_insights', ...base }),
     buildSourceReport({ src: 'yt_orders', ...base }),
     buildSourceReport({ src: 'sp_ads', ...base }),
-    buildSourceReport({ src: 'sp_live', ...base }),
     buildSourceReport({ src: 'sp_orders', ...base }),
     buildTikTokGmv(base),
     buildTikTokOrders(base),
@@ -77,14 +76,14 @@ async function collect(q: ChannelQuery) {
   const isAll = !q.from || q.from <= '2000-01-02';
   const videosCovered = isAll || (!!vr && q.from! <= vr.from && (!q.to || q.to >= vr.to));
   const videos = videosCovered ? ds.tiktokVideos : null;
-  return { fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spLive, spOrd, ttGmv, ttOrd, videos, videosCovered, ds, T, D };
+  return { fbAds, fbIns, fbOrd, ytAds, ytIns, ytOrd, spAds, spOrd, ttGmv, ttOrd, videos, videosCovered, ds, T, D };
 }
 
 async function compute(q: ChannelQuery) {
   const c = await collect(q);
   const on = (ch: string) => (!q.allowed || q.allowed.includes(ch.toLowerCase())) && (!q.channel || q.channel === 'all' || q.channel === ch.toLowerCase());
   const { T, D } = c;
-  const fbI = T(c.fbIns), fbO = T(c.fbOrd), ytI = T(c.ytIns), ytO = T(c.ytOrd), spL = T(c.spLive);
+  const fbI = T(c.fbIns), fbO = T(c.fbOrd), ytI = T(c.ytIns), ytO = T(c.ytOrd);
   const fbA = T(c.fbAds), ytA = T(c.ytAds), spA = T(c.spAds);
   const fx = c.ttGmv.fx;
   const vids = c.videos;
@@ -127,16 +126,6 @@ async function compute(q: ChannelQuery) {
       source: 'Tab TikTok_Organic_Insights: lượt xem, thích + bình luận + chia sẻ, follow mới, đơn SKU, GMV · số cộng dồn cả khoảng xuất, chỉ hiện khi kỳ xem bao trọn khoảng đó',
       href: '/video-organic',
     },
-    {
-      channel: 'Shopee',
-      views: spL['views'] || 0,
-      engagement: (spL['likes'] || 0) + (spL['comments'] || 0) + (spL['shares'] || 0),
-      followers: null,
-      orders: spL['orders'] || 0,
-      revenue: spL['gmv (vnd)'] || 0,
-      source: 'Shopee_Live_Video: lượt xem, thích + bình luận + chia sẻ, đơn, GMV · Sheet không có cột người theo dõi',
-      href: '/shopee/live-video',
-    },
   ];
   const organicAll: OrganicRow[] = organicRaw.map((r) => ({
     ...r,
@@ -171,10 +160,6 @@ async function compute(q: ChannelQuery) {
   const acc: DayAcc = new Map();
   for (const d of on('Facebook') ? D(c.fbIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['post impressions'] || 0, 'Facebook');
   for (const d of on('YouTube') ? D(c.ytIns) : []) addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0, 'YouTube');
-  for (const d of on('Shopee') ? D(c.spLive) : []) {
-    addDay(acc, d.date, 'Lượt xem organic', d.sums?.['views'] || 0, 'Shopee');
-    addDay(acc, d.date, 'Doanh thu organic', d.sums?.['gmv (vnd)'] || 0, 'Shopee');
-  }
   for (const d of on('Facebook') ? D(c.fbOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0, 'Facebook');
   for (const d of on('YouTube') ? D(c.ytOrd) : []) addDay(acc, d.date, 'Doanh thu organic', d.sums?.['revenue'] || 0, 'YouTube');
   for (const d of on('Facebook') ? D(c.fbAds) : []) {
@@ -222,22 +207,24 @@ async function compute(q: ChannelQuery) {
     Facebook: maxDate(LD(c.fbAds), LD(c.fbIns), LD(c.fbOrd)),
     YouTube: maxDate(LD(c.ytAds), LD(c.ytIns), LD(c.ytOrd)),
     TikTok: maxDate(LD(c.ttGmv), LD(c.ttOrd), c.ds.tiktokVideoRange?.to),
-    Shopee: maxDate(LD(c.spAds), LD(c.spLive), LD(c.spOrd)),
+    Shopee: maxDate(LD(c.spAds), LD(c.spOrd)),
   };
-  const mix = organic.map((o) => {
-    const p = paid.find((x) => x.channel === o.channel);
-    const organicRevenue = o.revenue || 0;
+  const mixChannels = Array.from(new Set([...organic.map((r) => r.channel), ...paid.map((r) => r.channel)]));
+  const mix = mixChannels.map((channel) => {
+    const o = organic.find((x) => x.channel === channel);
+    const p = paid.find((x) => x.channel === channel);
+    const organicRevenue = o?.revenue || 0;
     const paidRevenue = p?.revenue || 0;
     const spend = p?.spend || 0;
     return {
-      channel: o.channel,
+      channel,
       organicRevenue,
       paidRevenue,
       total: organicRevenue + paidRevenue,
       spend,
       roi: div(paidRevenue, spend),
-      lastDate: lastDates[o.channel] || null,
-      organicHref: o.href,
+      lastDate: lastDates[channel] || null,
+      organicHref: o?.href || p?.href || '',
       paidHref: p?.href || '',
     };
   });
@@ -250,7 +237,7 @@ async function compute(q: ChannelQuery) {
       ? `Số liệu video TikTok là cộng dồn của tab TikTok_Organic_Insights cho khoảng ${vr.from} → ${vr.to}.`
       : `Video TikTok để trống ("—") vì tab TikTok_Organic_Insights chỉ có số cộng dồn cho khoảng ${vr.from} → ${vr.to}, không chia theo ngày. Chọn kỳ bao trọn khoảng này (hoặc "Tất cả") để xem.`);
   }
-  if (on('TikTok') || on('Shopee')) notes.push('Doanh thu Organic của TikTok là GMV video (tab TikTok_Organic_Insights), của Shopee là GMV Live & Video; doanh thu đơn của sàn (mọi nguồn) xem ở bảng đối chiếu. Video TikTok không có số theo ngày nên không nằm trong biểu đồ theo ngày.');
+  if (on('TikTok')) notes.push('Doanh thu Organic của TikTok là GMV video (tab TikTok_Organic_Insights); doanh thu đơn của sàn (mọi nguồn) xem ở bảng đối chiếu. Video TikTok không có số theo ngày nên không nằm trong biểu đồ theo ngày. Shopee không tính vào Organic.');
 
   return { organic, paid, shop, mix, daily, totals, fx, notes, tiktokError: c.ds.tiktokError || null };
 }
