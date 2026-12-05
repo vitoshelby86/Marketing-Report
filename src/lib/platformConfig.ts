@@ -38,7 +38,7 @@ export const PLATFORM_META: Record<PlatformId, PlatformMeta> = {
     shortName: 'TikTok',
     subtitle: 'TikTok Ads · ROI & Video',
     logoChar: '♪',
-    primaryColor: '#fe2c55',
+    primaryColor: '#0f172a',
     secondaryColor: '#fda4af',
     pageLabel: 'Theo kênh TikTok',
     pageEntity: 'Kênh TikTok',
@@ -77,8 +77,8 @@ export const CHANNELS: { id: ChannelId; label: string; color: string }[] = [
   { id: 'all', label: 'Tất cả kênh', color: '#0e7a48' },
   { id: 'facebook', label: 'Facebook', color: '#1877F2' },
   { id: 'youtube', label: 'YouTube', color: '#dc2626' },
-  { id: 'tiktok', label: 'TikTok', color: '#fe2c55' },
-  { id: 'shopee', label: 'Shopee', color: '#ee4d2d' },
+  { id: 'tiktok', label: 'TikTok', color: '#0f172a' },
+  { id: 'shopee', label: 'Shopee', color: '#ea580c' },
 ];
 export function normalizeChannel(raw?: string | null): ChannelId {
   const v = String(raw || '').toLowerCase().trim();

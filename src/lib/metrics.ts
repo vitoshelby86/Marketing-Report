@@ -86,5 +86,5 @@ export function seriesColor(label: string, fallback: string): string {
 }
 
 /** Màu cố định của từng kênh trên biểu đồ tỉ trọng (dễ phân biệt hơn màu thương hiệu, vốn trùng nhiều sắc đỏ). */
-const CHANNEL_CHART: Record<string, string> = { Facebook: '#2563eb', YouTube: '#dc2626', TikTok: '#0f172a', Shopee: '#ea580c' };
+const CHANNEL_CHART: Record<string, string> = { Facebook: '#1877F2', YouTube: '#dc2626', TikTok: '#0f172a', Shopee: '#ea580c' };
 export const channelColor = (name: string, fallback: string) => CHANNEL_CHART[name] || fallback;
