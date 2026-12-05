@@ -83,7 +83,7 @@ export function ShopeeOverviewPage() {
   };
 
   return (
-    <PageShell crumbs={['Shopee', 'Tổng quan']} title="Shopee · Tổng quan" f={f} compare>
+    <PageShell crumbs={['Paid Media', 'Shopee quảng cáo']} title="Shopee quảng cáo" f={f} compare>
       <State loading={loading} error={error} />
       {data && (
         <div className="ov sp">

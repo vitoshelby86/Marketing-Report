@@ -8,6 +8,7 @@ export default {
     return [
       { source: '/ban-hang', destination: '/don-hang', permanent: false },
       { source: '/shopee/live-video', destination: '/organic', permanent: false },
+      ...['tong-quan', 'don-hang', 'tai-chinh'].map((p) => ({ source: `/shopee/${p}`, destination: '/shopee/quang-cao', permanent: false })),
       ...OLD_PAGES.map((p) => ({ source: `/${p}`, destination: '/tong-quan', permanent: false })),
     ];
   },

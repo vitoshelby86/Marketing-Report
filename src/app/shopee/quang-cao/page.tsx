@@ -1,5 +1,5 @@
-import { SheetReportPage } from '@/components/SheetReport';
+import { ShopeeOverviewPage } from '@/components/ShopeeOverview';
 
 export default function Page() {
-  return <SheetReportPage src="sp_ads" crumbs={['Paid Media', 'Shopee quảng cáo']} title="Quảng cáo Shopee" />;
+  return <ShopeeOverviewPage />;
 }
