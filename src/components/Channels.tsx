@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CHANNELS } from '@/lib/platformConfig';
 import { Card, DataTable, Donut, KpiGrid, PREV_SUFFIX, PageShell, State, TimeLines, useFetch, useFilters } from './kit';
-import { dec, deltaPct, int, pct } from './format';
+import { dec, deltaPct, dmy, int, pct } from './format';
 import { useReportContext } from '@/lib/context';
 import { deltaClass, lowerBetter } from '@/lib/metrics';
 
@@ -204,6 +205,95 @@ function GoalCard({ f, mix, t, channel }: { f: { from: string; to: string; range
   );
 }
 
+/** Số gọn cho trục và nhãn biểu đồ: 8,7 tỷ, 320 tr, 45 nghìn. */
+function short(v: number | null | undefined) {
+  if (v == null) return NA;
+  const a = Math.abs(v);
+  const f = (x: number, u: string) => `${(Math.round(x * 10) / 10).toLocaleString('vi-VN')} ${u}`;
+  if (a >= 1e9) return f(v / 1e9, 'tỷ');
+  if (a >= 1e6) return f(v / 1e6, 'tr');
+  if (a >= 1e3) return f(v / 1e3, 'nghìn');
+  return String(Math.round(v));
+}
+
+type OvPoint = { date: string; label: string; total: number; org: number; ads: number; spend: number; views: number; roi: number | null };
+
+/** Chuỗi theo ngày (hoặc theo tháng khi kỳ dài) cho sparkline và biểu đồ xu hướng, cộng tất cả kênh đang xem. */
+function overviewSeries(daily: any[]): OvPoint[] {
+  if (!daily.length) return [];
+  const monthly = daily.length > 62;
+  const acc = new Map<string, OvPoint>();
+  for (const d of daily) {
+    const key = monthly ? String(d.date).slice(0, 7) : String(d.date);
+    const p = acc.get(key) || { date: key, label: monthly ? `T${Number(key.slice(5))}/${key.slice(0, 4)}` : dmy(key), total: 0, org: 0, ads: 0, spend: 0, views: 0, roi: null };
+    const org = Number(d['Doanh thu organic']) || 0;
+    const ads = Number(d['Doanh thu quảng cáo']) || 0;
+    p.org += org; p.ads += ads; p.total += org + ads;
+    p.spend += Number(d['Chi phí quảng cáo']) || 0;
+    p.views += Number(d['Lượt xem organic']) || 0;
+    acc.set(key, p);
+  }
+  return Array.from(acc.values()).sort((a, b) => a.date.localeCompare(b.date)).map((p) => ({ ...p, roi: p.spend ? p.ads / p.spend : null }));
+}
+
+const TONES: Record<string, { c: string; bg: string }> = {
+  green: { c: '#16a34a', bg: '#ecfdf3' },
+  blue: { c: '#2563eb', bg: '#eff6ff' },
+  purple: { c: '#7c3aed', bg: '#f5f3ff' },
+  orange: { c: '#ea580c', bg: '#fff7ed' },
+  teal: { c: '#0891b2', bg: '#ecfeff' },
+  rose: { c: '#e11d48', bg: '#fff1f2' },
+};
+
+function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean }) {
+  const { c, bg } = TONES[tone];
+  const d = cur != null && prev != null ? deltaPct(cur, prev) : null;
+  return (
+    <div className="ov-kpi" style={{ background: `linear-gradient(180deg, ${bg}, #fff)`, borderColor: c + '33', ['--tone' as any]: c }}>
+      <div className="ov-kpi-top"><i style={{ background: c + '1f', color: c }}>{icon === '₫' ? '₫' : icon}</i><span>{label}</span></div>
+      <div className="ov-kpi-val">
+        <b>{value}</b>
+        {d != null && <small className={'delta ' + deltaClass(label, d, lower)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</small>}
+      </div>
+      <div className="ov-spark">
+        {spark && (
+          <ResponsiveContainer width="100%" height={34}>
+            <AreaChart data={spark} margin={{ top: 3, bottom: 0, left: 0, right: 0 }}>
+              <Area type="monotone" dataKey={sk as string} stroke={c} fill={c + '22'} strokeWidth={1.8} dot={false} connectNulls isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TrendChart({ series }: { series: OvPoint[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={270}>
+      <ComposedChart data={series} margin={{ top: 10, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke="#eef0f4" vertical={false} />
+        <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={22} axisLine={false} tickLine={false} />
+        <YAxis yAxisId="v" tickFormatter={short} tick={{ fontSize: 11 }} width={58} axisLine={false} tickLine={false} />
+        <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => `${v}x`} tick={{ fontSize: 11 }} width={34} axisLine={false} tickLine={false} />
+        <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} cursor={{ fill: 'rgba(100,116,139,.08)' }} formatter={(v: any, n: any) => (n === 'ROI' ? `${dec(Number(v), 2)}x` : vnd(Number(v)))} />
+        <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
+        <Bar yAxisId="v" dataKey="total" name="Doanh thu" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+        <Bar yAxisId="v" dataKey="spend" name="Chi phí QC" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+        <Line yAxisId="r" type="monotone" dataKey="roi" name="ROI" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 2.5 }} connectNulls isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Một câu đề xuất, chỉ dựng từ kênh có chi phí và ROI thật trong kỳ. */
+function suggestion(mix: MixRow[], t: any): string {
+  const sp = mix.filter((m) => m.spend > 0 && m.roi != null).sort((a, b) => (b.roi || 0) - (a.roi || 0));
+  if (sp.length > 1) return `Ưu tiên tối ưu ngân sách vào ${sp[0].channel} (ROI ${dec(sp[0].roi!, 2)}); xem lại ${sp[sp.length - 1].channel} (ROI ${dec(sp[sp.length - 1].roi!, 2)}).`;
+  if (sp.length === 1) return `Chi phí quảng cáo chỉ nằm ở ${sp[0].channel} (ROI ${dec(sp[0].roi!, 2)}), cân nhắc thử thêm kênh khác.`;
+  return t?.organicRevenue > 0 ? 'Kỳ này chưa có chi phí quảng cáo; doanh thu hoàn toàn đến từ Organic.' : '';
+}
+
 export function ChannelOverviewPage() {
   const { f, channel, channelLabel, data, loading, error } = useChannels(true);
   const t = data?.totals;
@@ -236,71 +326,146 @@ export function ChannelOverviewPage() {
   };
   const rows = mix.map((m) => ({ ...m, share: total ? (m.total / total) * 100 : 0 }));
 
+  const series = overviewSeries(data?.daily || []);
+  const chColor = (name: string) => CHANNELS.find((c) => c.label === name)?.color || '#64748b';
+  const withRev = [...mix].sort((a, b) => b.total - a.total);
+  const maxRev = withRev[0]?.total || 0;
+  const tip = suggestion(mix, t);
+  const hasDaily = series.length > 1;
+  const pieData = [
+    { name: 'Organic', value: t?.organicRevenue || 0, color: '#2563eb' },
+    { name: 'Paid Media', value: t?.paidRevenue || 0, color: '#8b5cf6' },
+  ];
+
   return (
-    <PageShell crumbs={['Tổng quan']} title={`Tổng quan · ${channelLabel}`} f={f} channels>
+    <PageShell crumbs={['Tổng quan']} title={`Tổng quan hiệu quả kinh doanh · ${channelLabel}`} f={f} channels>
       <State loading={loading} error={error} />
       {t && (
-        <>
+        <div className="ov">
+          {/* ---- 6 thẻ KPI có đường xu hướng ---- */}
+          <div className="ov-kpis">
+            <OvKpi tone="green" icon="₫" label="Tổng doanh thu" value={vnd(total)} cur={total} prev={totalOf(pt)} spark={hasDaily ? series : null} sk="total" />
+            <OvKpi tone="blue" icon="☺" label="Doanh thu Organic" value={vnd(t.organicRevenue)} cur={t.organicRevenue} prev={pt?.organicRevenue ?? null} spark={hasDaily ? series : null} sk="org" />
+            <OvKpi tone="purple" icon="↗" label="Doanh thu Paid Media" value={vnd(t.paidRevenue)} cur={t.paidRevenue} prev={pt?.paidRevenue ?? null} spark={hasDaily ? series : null} sk="ads" />
+            <OvKpi tone="orange" icon="#" label="Chi phí quảng cáo" value={vnd(t.paidSpend)} cur={t.paidSpend} prev={pt?.paidSpend ?? null} spark={hasDaily ? series : null} sk="spend" lower />
+            <OvKpi tone="teal" icon="×" label="ROI Paid Media" value={times(roi(t))} cur={roi(t)} prev={roi(pt)} spark={hasDaily ? series : null} sk="roi" />
+            <OvKpi tone="rose" icon="◔" label="Lượt xem Organic" value={num(t.organicViews || null)} cur={t.organicViews || null} prev={pt?.organicViews ?? null} spark={hasDaily ? series : null} sk="views" />
+          </div>
 
-          {/* ---- Tầng 1: số chốt ---- */}
-          <KpiGrid
-            items={[
-              kd('Tổng doanh thu', '₫', total, vnd, totalOf(pt), { hero: true, note: 'Organic + Paid Media' }),
-              kd('Doanh thu Organic', '₫', t.organicRevenue, vnd, pt?.organicRevenue ?? null, { note: shareOf(t.organicRevenue, t) }),
-              kd('Doanh thu Paid Media', '₫', t.paidRevenue, vnd, pt?.paidRevenue ?? null, { note: shareOf(t.paidRevenue, t) }),
-              kd('Chi phí quảng cáo', '₫', t.paidSpend, vnd, pt?.paidSpend ?? null, { note: total ? `${pct((t.paidSpend / total) * 100, 1)} tổng doanh thu` : 'Chưa có doanh thu' }),
-              kd('ROI Paid Media', '×', roi(t), times, roi(pt), { note: 'Doanh thu Paid / chi phí' }),
-            ]}
-          />
-          {shopNote && <p className="page-sub" style={{ margin: '0 0 12px' }}>{shopNote}</p>}
-          <Notes list={data.notes} />
+          {/* ---- Hàng 1: xu hướng, cơ cấu, hiệu quả theo kênh ---- */}
+          <div className="ov-row r1">
+            <Card title="Xu hướng hiệu quả Marketing" sub={pt ? 'Cột: doanh thu và chi phí · đường: ROI Paid Media' : 'Cột: doanh thu và chi phí · đường: ROI Paid Media'} className="ov-card">
+              {hasDaily ? <TrendChart series={series} /> : <p className="ov-empty">Cần ít nhất 2 ngày có số liệu để vẽ xu hướng.</p>}
+            </Card>
+            <Card title="Cơ cấu doanh thu" className="ov-card">
+              {total > 0 ? (
+                <div className="ov-donut">
+                  <div className="ov-donut-chart">
+                    <ResponsiveContainer width="100%" height={190}>
+                      <PieChart>
+                        <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={56} outerRadius={86} paddingAngle={1} stroke="none" isAnimationActive={false}>
+                          {pieData.map((d) => <Cell key={d.name} fill={d.color} />)}
+                        </Pie>
+                        <Tooltip formatter={(v: any) => vnd(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="ov-donut-center"><b>{short(total)}</b><span>Tổng doanh thu</span></div>
+                  </div>
+                  <ul className="ov-legend">
+                    {pieData.map((d) => (
+                      <li key={d.name}>
+                        <i style={{ background: d.color }} />
+                        <div><span>{d.name}</span><b>{short(d.value)} ({pct((d.value / total) * 100, 1)})</b></div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : <p className="ov-empty">Chưa có doanh thu trong kỳ.</p>}
+            </Card>
+            <Card title="Hiệu quả theo kênh" className="ov-card">
+              <ul className="ov-ch">
+                {withRev.map((m) => {
+                  const d = m.prev ? deltaPct(m.total, m.prev.total || 0) : null;
+                  return (
+                    <li key={m.channel}>
+                      <div className="ov-ch-head">
+                        <span className="ov-ch-dot" style={{ background: chColor(m.channel) }}>{m.channel[0]}</span>
+                        <Link href={m.paidHref && m.spend ? m.paidHref : m.organicHref}>{m.channel}</Link>
+                        <b>{m.lastDate ? short(m.total) : NA}</b>
+                        {d != null && <small className={'delta ' + deltaClass('Tổng doanh thu', d)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</small>}
+                      </div>
+                      <div className="ov-bar"><div style={{ width: `${maxRev ? Math.max((m.total / maxRev) * 100, m.total ? 3 : 0) : 0}%`, background: chColor(m.channel) }} /></div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          </div>
+
+          {/* ---- Hàng 2: bảng chi tiết, doanh thu theo kênh, nhận định ---- */}
+          <div className="ov-row r2">
+            <Card title="Chi tiết theo kênh" sub={pt ? 'Kèm % thay đổi so với kỳ trước · bấm tên kênh để xem chi tiết' : 'Bấm tên kênh để xem chi tiết'} className="ov-card ov-table">
+              <DataTable
+                first={{
+                  key: 'channel',
+                  label: 'Kênh',
+                  fmt: (v: string, r: MixRow) => (
+                    <>
+                      <Link href={r.paidHref && r.spend ? r.paidHref : r.organicHref}>{v}</Link>
+                      {!r.lastDate && <small className="tag-empty">Chưa nhập</small>}
+                    </>
+                  ),
+                }}
+                rows={rows}
+                total={totalRow}
+                cols={[
+                  mcol('organicRevenue', 'Organic', vnd, { best: 'max' }),
+                  mcol('paidRevenue', 'Paid Ads', vnd, { best: 'max' }),
+                  mcol('total', 'Tổng', vnd, { best: 'max' }),
+                  { key: 'share', label: 'Tỉ trọng', fmt: dash((v) => rate(v)) },
+                  mcol('spend', 'Chi phí QC', vnd),
+                  mcol('roi', 'ROI', times, { best: 'max' }),
+                ]}
+              />
+              <p className="ov-more">
+                <Link href="/organic">Tổng quan Organic →</Link>
+                <Link href="/paid">Tổng quan Paid Media →</Link>
+              </p>
+            </Card>
+            <Card title="Doanh thu theo kênh" className="ov-card">
+              {total > 0 ? (
+                <ResponsiveContainer width="100%" height={250}>
+                  <BarChart data={withRev} margin={{ top: 18, right: 6, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke="#eef0f4" vertical={false} />
+                    <XAxis dataKey="channel" tick={{ fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={short} tick={{ fontSize: 11 }} width={56} axisLine={false} tickLine={false} />
+                    <Tooltip formatter={(v: any) => vnd(Number(v))} contentStyle={{ borderRadius: 8, fontSize: 12 }} cursor={{ fill: 'rgba(100,116,139,.08)' }} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
+                    <Bar dataKey="organicRevenue" name="Organic" stackId="a" fill="#2563eb" isAnimationActive={false} />
+                    <Bar dataKey="paidRevenue" name="Paid Ads" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                      <LabelList dataKey="total" position="top" formatter={(v: any) => short(Number(v))} style={{ fontSize: 11, fontWeight: 700, fill: '#0f172a' }} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : <p className="ov-empty">Chưa có doanh thu trong kỳ.</p>}
+            </Card>
+            <Card title="Insights và nhận định" className="ov-card">
+              <ul className="ov-ins">
+                {buildPoints(mix, t, pt).map((x, i) => (
+                  <li key={x}><span className={'ov-ins-ic i' + (i % 4)}>{['↗', '★', '◎', '✓'][i % 4]}</span>{x}</li>
+                ))}
+              </ul>
+              {tip && <div className="ov-tip"><b>Đề xuất:</b> {tip}</div>}
+            </Card>
+          </div>
 
           <GoalCard f={f} mix={mix} t={t} channel={channel} />
-
-          <Card title="Điểm chính" sub="Tính tự động từ số liệu trong kỳ">
-            <ul className="ov-points">
-              {buildPoints(mix, t, pt).map((x) => <li key={x}>{x}</li>)}
-            </ul>
-          </Card>
-
-          {/* ---- Tầng 2: bảng kênh ---- */}
-          <Card title="Doanh thu và chi phí theo kênh" sub={pt ? 'Kèm % thay đổi so với kỳ trước · bấm tên kênh để xem chi tiết' : 'Bấm tên kênh để xem chi tiết'}>
-            <DataTable
-              first={{
-                key: 'channel',
-                label: 'Kênh',
-                fmt: (v: string, r: MixRow) => (
-                  <>
-                    <Link href={r.paidHref && r.spend ? r.paidHref : r.organicHref}>{v}</Link>
-                    {!r.lastDate && <small className="tag-empty">Chưa nhập</small>}
-                  </>
-                ),
-              }}
-              rows={rows}
-              total={totalRow}
-              cols={[
-                mcol('organicRevenue', 'Doanh thu Organic', vnd, { best: 'max' }),
-                mcol('paidRevenue', 'Doanh thu Paid', vnd, { best: 'max' }),
-                mcol('total', 'Tổng doanh thu', vnd, { best: 'max' }),
-                { key: 'share', label: 'Tỉ trọng', fmt: dash((v) => rate(v)) },
-                mcol('spend', 'Chi phí quảng cáo', vnd),
-                mcol('roi', 'ROI', times, { best: 'max' }),
-              ]}
-            />
-            <p className="ov-more">
-              <Link href="/organic">Tổng quan Organic →</Link>
-              <Link href="/paid">Tổng quan Paid Media →</Link>
-            </p>
-          </Card>
-
-          {data.daily.length > 1 && (
-            <Card title="Doanh thu và chi phí theo ngày" sub={`Kênh có số theo ngày; video TikTok không có số theo ngày${pt ? ' · nét đứt là kỳ trước' : ''}`}>
-              <TimeLines data={byPicked(data.daily, ['Doanh thu organic', 'Doanh thu quảng cáo', 'Chi phí quảng cáo'], CHANNELS.map((c) => c.label))} keys={['Doanh thu organic', 'Doanh thu quảng cáo', 'Chi phí quảng cáo']} prefix="" fmt={(v) => `${int(v)}₫`} />
-            </Card>
-          )}
-
+          <div className="ov-foot">
+            {shopNote && <p className="ov-note">{shopNote}</p>}
+            <Notes list={data.notes} />
+          </div>
           {data.tiktokError && <div className="state err">TikTok: {data.tiktokError}</div>}
-        </>
+        </div>
       )}
     </PageShell>
   );
