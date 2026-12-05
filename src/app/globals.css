@@ -946,3 +946,46 @@ tfoot td, tfoot td.first { background: #fafbfa; font-weight: 600; border-top: 1p
 .sp-ins { display: grid; gap: 14px; }
 @media (max-width: 1280px) { .sp-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sp-row > :first-child { grid-column: 1 / -1; } .ov-kpis.sp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .sp-row { grid-template-columns: minmax(0, 1fr); } .sp-tools { margin-left: 0; width: 100%; } .sp-tools input { flex: 1; min-width: 0; } .sp-grp { width: auto; } }
+
+/* ---- Paid Media Tổng quan ---- */
+.pd-row { display: grid; gap: 14px; margin-bottom: 14px; align-items: stretch; }
+.pd-row.a { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1.1fr); }
+.pd-row.b { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pd-row.c { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+.pd-row .card.ov-card { margin-bottom: 0; border-radius: 14px; min-width: 0; }
+.pd-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.pd-seg button { border: 1px solid var(--line); background: #fff; color: #334155; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.pd-seg button.on { background: #0f3d2e; border-color: #0f3d2e; color: #fff; }
+.pd-donut { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pd-track { display: inline-block; height: 7px; width: 100%; border-radius: 99px; background: #eef2f6; overflow: hidden; vertical-align: middle; }
+.pd-track i { display: block; height: 100%; border-radius: 99px; background: #16a34a; }
+.pd-track i.over { background: #e11d48; }
+.pd-goal { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; font-size: 11.5px; }
+.pd-goal .pd-track { grid-column: 1; }
+.pd-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pd-goals li { display: grid; grid-template-columns: 78px 1fr 52px; gap: 4px 10px; align-items: center; font-size: 12.5px; }
+.pd-goals li b { text-align: right; font-variant-numeric: tabular-nums; }
+.pd-goals li small { grid-column: 2 / -1; color: var(--muted); font-size: 11.5px; }
+.pd-forecast { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #ecfdf3; display: grid; gap: 2px; }
+.pd-forecast span { font-size: 12px; color: #475569; }
+.pd-forecast b { font-size: 18px; color: #0f172a; }
+.pd-forecast small { color: var(--muted); font-size: 11.5px; }
+.pd-need, .pd-top { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pd-need th, .pd-top th { text-align: right; padding: 6px 6px; color: #475569; font-weight: 600; border-bottom: 1px solid var(--line); }
+.pd-need th:first-child, .pd-top th:first-child, .pd-top th:nth-child(2) { text-align: left; }
+.pd-need td, .pd-top td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.pd-need td:first-child, .pd-top td:first-child, .pd-top td:nth-child(2) { text-align: left; }
+.pd-need td.neg { color: #e11d48; font-weight: 600; }
+.pd-alert { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff1f2; color: #9f1239; font-size: 12.5px; line-height: 1.5; }
+.pd-ok { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #ecfdf3; color: #166534; font-size: 12.5px; }
+.pd-ins { display: grid; gap: 10px; }
+.pd-ins > div { border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5; }
+.pd-ins h4 { margin: 0 0 4px; font-size: 12.5px; }
+.pd-ins ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; }
+.pd-ins p { margin: 0; color: var(--muted); }
+.pd-ins .bad { background: #fff1f2; } .pd-ins .bad h4 { color: #be123c; }
+.pd-ins .good { background: #ecfdf3; } .pd-ins .good h4 { color: #15803d; }
+.pd-ins .act { background: #fffbeb; } .pd-ins .act h4 { color: #b45309; }
+@media (max-width: 1400px) { .pd-row.b { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .pd-row.a, .pd-row.c { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .pd-row.b { grid-template-columns: minmax(0, 1fr); } .pd-goals li { grid-template-columns: 64px 1fr 48px; } }
