@@ -85,7 +85,7 @@ function Breakdown({ title, sub, rows, label, money = true }: { title: string; s
         cols={[
           { key: 'count', label: 'Số đơn', fmt: (v) => int(v), best: 'max' },
           { key: 'share', label: 'Tỉ trọng', fmt: (v) => pct(v) },
-          ...(money ? [{ key: 'value', label: 'Doanh thu (không hủy)', fmt: (v: number) => int(v) }] : []),
+          ...(money ? [{ key: 'value', label: 'Doanh thu', fmt: (v: number) => int(v) }] : []),
         ]}
       />
     </Card>
@@ -207,15 +207,16 @@ export function TikTokOrdersPage() {
       {data && !data.error && (
         <div className="ov mn-page">
           <Kpis items={data.kpis} groups={data.groups} k="tt_orders" daily={data.daily} sparkFor={(l) => (/hủy/i.test(l) ? 'cancelled' : /đơn/i.test(l) ? 'valid' : undefined)} />
-          <Groups groups={data.groups} />
           <HiddenZero list={data.hiddenZero} />
-          <div className="sp-gcards">
-            <Card className="ov-card" title="Đơn và doanh thu theo ngày" sub="Theo ngày tạo đơn">
+          <div className="ov-row two">
+            <Card className="ov-card" title="Đơn theo ngày" sub="Theo ngày tạo đơn">
               <Bars data={data.daily} x="date" fmt={int} bars={[{ key: 'valid', name: 'Đơn không hủy', color: '#15803d' }, { key: 'cancelled', name: 'Đơn hủy', color: '#dc2626' }]} />
             </Card>
             <Card className="ov-card" title="Trạng thái đơn">
               <Donut data={b.status} nameKey="label" valueKey="count" fmt={int} center="đơn" />
             </Card>
+          </div>
+          <div className="ov-row three">
             {b.hour?.length > 0 && (
               <Card className="ov-card" title="Đơn theo giờ tạo">
                 <Bars data={b.hour.map((h: any) => ({ ...h, name: `${h.h}h` }))} x="name" fmt={int} bars={[{ key: 'orders', name: 'Số đơn', color: '#0d9488' }]} />
@@ -224,6 +225,7 @@ export function TikTokOrdersPage() {
             <Card className="ov-card" title="Kênh đặt hàng">
               <Donut data={b.channel} nameKey="label" valueKey="count" fmt={int} center="đơn" />
             </Card>
+            <Groups groups={data.groups} />
           </div>
           <Card title="Sản phẩm">
             <DataTable
@@ -241,17 +243,17 @@ export function TikTokOrdersPage() {
               ]}
             />
           </Card>
-          <div className="grid2">
+          <div className="ov-row three">
             <Breakdown title="Trạng thái chi tiết" rows={b.substatus} label="Trạng thái phụ" />
             <Breakdown title="Phương thức thanh toán" rows={b.payment} label="Phương thức" />
-            <Breakdown title="Nhà sáng tạo gắn đơn" rows={b.creator} label="Creator" />
             <Breakdown title="Đơn vị vận chuyển" rows={b.provider} label="Đơn vị" />
+            <Breakdown title="Nhà sáng tạo gắn đơn" rows={b.creator} label="Nhà sáng tạo" />
             <Breakdown title="Hình thức giao" rows={b.delivery} label="Hình thức" />
             <Breakdown title="Hủy / hoàn" rows={b.returnType} label="Loại" money={false} />
             <Breakdown title="Lý do hủy" rows={b.cancelReason} label="Lý do" money={false} />
             <Breakdown title="Người hủy" rows={b.cancelBy} label="Người hủy" money={false} />
+            <Breakdown title="Tỉnh / thành" rows={b.province} label="Tỉnh" />
           </div>
-          <Breakdown title="Tỉnh / thành" rows={b.province} label="Tỉnh" />
           <Foot data={data} />
         </div>
       )}

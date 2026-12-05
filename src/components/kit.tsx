@@ -480,7 +480,7 @@ export function Bars({ data, x, bars, fmt = money, height = 260, rotate }: { dat
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: rotate ? 40 : 0 }}>
         <CartesianGrid stroke="#eef0f4" vertical={false} />
         <XAxis dataKey={x} axisLine={false} tickLine={false} tick={{ fontSize: 11 }} tickFormatter={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dmy(String(v)) : String(v))} interval={data.length > 12 ? 'preserveStartEnd' : 0} minTickGap={data.length > 12 ? 24 : 0} angle={rotate ? -30 : 0} textAnchor={rotate ? 'end' : 'middle'} height={rotate ? 60 : 30} />
-        <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={92} />
+        <YAxis tickFormatter={(v) => axisNum(Number(v), fmt)} tick={{ fontSize: 11 }} width={58} axisLine={false} tickLine={false} />
         <Tooltip {...tip} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         {bars.map((b, i) => <Bar key={b.key} dataKey={b.key} name={b.name} fill={b.color || seriesColor(b.name, PALETTE[i % PALETTE.length])} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
