@@ -278,8 +278,9 @@ function TrendChart({ series }: { series: OvPoint[] }) {
         <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => `${v}x`} tick={{ fontSize: 11 }} width={34} axisLine={false} tickLine={false} />
         <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} cursor={{ fill: 'rgba(100,116,139,.08)' }} formatter={(v: any, n: any) => (n === 'ROI' ? `${dec(Number(v), 2)}x` : vnd(Number(v)))} />
         <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
-        <Bar yAxisId="v" dataKey="total" name="Doanh thu" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-        <Bar yAxisId="v" dataKey="spend" name="Chi phí QC" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+        <Bar yAxisId="v" dataKey="org" name="Doanh thu Organic" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+        <Bar yAxisId="v" dataKey="ads" name="Doanh thu Paid" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+        <Bar yAxisId="v" dataKey="spend" name="Chi phí QC" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
         <Line yAxisId="r" type="monotone" dataKey="roi" name="ROI" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 2.5 }} connectNulls isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
@@ -342,19 +343,28 @@ export function ChannelOverviewPage() {
       <State loading={loading} error={error} />
       {t && (
         <div className="ov">
-          {/* ---- 6 thẻ KPI có đường xu hướng ---- */}
+          {/* ---- Hai hàng KPI: Paid Media trước, Organic sau ---- */}
+          <div className="ov-group"><h2><i style={{ background: '#8b5cf6' }} />Paid Media</h2><span>Doanh thu {vnd(t.paidRevenue)} · {total ? pct((t.paidRevenue / total) * 100, 0) : '—'} tổng doanh thu</span></div>
           <div className="ov-kpis">
-            <OvKpi tone="green" icon="₫" label="Tổng doanh thu" value={vnd(total)} cur={total} prev={totalOf(pt)} spark={hasDaily ? series : null} sk="total" />
-            <OvKpi tone="blue" icon="☺" label="Doanh thu Organic" value={vnd(t.organicRevenue)} cur={t.organicRevenue} prev={pt?.organicRevenue ?? null} spark={hasDaily ? series : null} sk="org" />
-            <OvKpi tone="purple" icon="↗" label="Doanh thu Paid Media" value={vnd(t.paidRevenue)} cur={t.paidRevenue} prev={pt?.paidRevenue ?? null} spark={hasDaily ? series : null} sk="ads" />
             <OvKpi tone="orange" icon="#" label="Chi phí quảng cáo" value={vnd(t.paidSpend)} cur={t.paidSpend} prev={pt?.paidSpend ?? null} spark={hasDaily ? series : null} sk="spend" lower />
+            <OvKpi tone="purple" icon="↗" label="Doanh thu Paid Media" value={vnd(t.paidRevenue)} cur={t.paidRevenue} prev={pt?.paidRevenue ?? null} spark={hasDaily ? series : null} sk="ads" />
             <OvKpi tone="teal" icon="×" label="ROI Paid Media" value={times(roi(t))} cur={roi(t)} prev={roi(pt)} spark={hasDaily ? series : null} sk="roi" />
-            <OvKpi tone="rose" icon="◔" label="Lượt xem Organic" value={num(t.organicViews || null)} cur={t.organicViews || null} prev={pt?.organicViews ?? null} spark={hasDaily ? series : null} sk="views" />
+            <OvKpi tone="blue" icon="✓" label="Chuyển đổi" value={num(t.paidConversions || null)} cur={t.paidConversions || null} prev={pt?.paidConversions ?? null} spark={null} sk="roi" />
+            <OvKpi tone="rose" icon="÷" label="Chi phí / chuyển đổi" value={vnd(t.paidConversions ? t.paidSpend / t.paidConversions : null)} cur={t.paidConversions ? t.paidSpend / t.paidConversions : null} prev={pt?.paidConversions ? pt.paidSpend / pt.paidConversions : null} spark={null} sk="roi" lower />
+            <OvKpi tone="green" icon="%" label="CTR" value={rate(t.paidImpressions ? (t.paidClicks / t.paidImpressions) * 100 : null)} cur={t.paidImpressions ? (t.paidClicks / t.paidImpressions) * 100 : null} prev={pt?.paidImpressions ? (pt.paidClicks / pt.paidImpressions) * 100 : null} spark={null} sk="roi" />
           </div>
-
+          <div className="ov-group"><h2><i style={{ background: '#2563eb' }} />Organic</h2><span>Doanh thu {vnd(t.organicRevenue)} · {total ? pct((t.organicRevenue / total) * 100, 0) : '—'} tổng doanh thu</span></div>
+          <div className="ov-kpis">
+            <OvKpi tone="blue" icon="☺" label="Doanh thu Organic" value={vnd(t.organicRevenue)} cur={t.organicRevenue} prev={pt?.organicRevenue ?? null} spark={hasDaily ? series : null} sk="org" />
+            <OvKpi tone="rose" icon="◔" label="Lượt xem Organic" value={num(t.organicViews || null)} cur={t.organicViews || null} prev={pt?.organicViews ?? null} spark={hasDaily ? series : null} sk="views" />
+            <OvKpi tone="purple" icon="✉" label="Tương tác" value={num(t.organicEngagement || null)} cur={t.organicEngagement || null} prev={pt?.organicEngagement ?? null} spark={null} sk="views" />
+            <OvKpi tone="teal" icon="%" label="Tỉ lệ tương tác" value={rate(t.organicViews ? (t.organicEngagement / t.organicViews) * 100 : null)} cur={t.organicViews ? (t.organicEngagement / t.organicViews) * 100 : null} prev={pt?.organicViews ? (pt.organicEngagement / pt.organicViews) * 100 : null} spark={null} sk="views" />
+            <OvKpi tone="orange" icon="#" label="Đơn hàng Organic" value={num(t.organicOrders || null)} cur={t.organicOrders || null} prev={pt?.organicOrders ?? null} spark={null} sk="views" />
+            <OvKpi tone="green" icon="☺" label="Người theo dõi mới" value={num(t.organicFollowers || null)} cur={t.organicFollowers || null} prev={pt?.organicFollowers ?? null} spark={null} sk="views" />
+          </div>
           {/* ---- Hàng 1: xu hướng, cơ cấu, hiệu quả theo kênh ---- */}
           <div className="ov-row r1">
-            <Card title="Xu hướng hiệu quả Marketing" sub={pt ? 'Cột: doanh thu và chi phí · đường: ROI Paid Media' : 'Cột: doanh thu và chi phí · đường: ROI Paid Media'} className="ov-card">
+            <Card title="Xu hướng hiệu quả Marketing" sub="Cột: doanh thu Organic, Paid và chi phí · đường: ROI Paid Media" className="ov-card">
               {hasDaily ? <TrendChart series={series} /> : <p className="ov-empty">Cần ít nhất 2 ngày có số liệu để vẽ xu hướng.</p>}
             </Card>
             <Card title="Cơ cấu doanh thu" className="ov-card">

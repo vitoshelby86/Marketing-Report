@@ -914,3 +914,7 @@ tfoot td, tfoot td.first { background: #fafbfa; font-weight: 600; border-top: 1p
 @media (max-width: 1280px) { .ov-row.r1, .ov-row.r2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ov-row.r1 > :first-child, .ov-row.r2 > :first-child { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ov-row.r1, .ov-row.r2 { grid-template-columns: minmax(0, 1fr); } }
 .ov-foot { margin-top: 6px; }
+.ov-group { display: flex; align-items: baseline; gap: 12px; margin: 4px 2px 8px; }
+.ov-group h2 { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: #0f172a; }
+.ov-group h2 i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ov-group span { font-size: 12.5px; color: var(--muted); }
