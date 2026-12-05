@@ -206,7 +206,7 @@ function GoalCard({ f, mix, t, channel }: { f: { from: string; to: string; range
 }
 
 /** Số gọn cho trục và nhãn biểu đồ: 8,7 tỷ, 320 tr, 45 nghìn. */
-function short(v: number | null | undefined) {
+export function short(v: number | null | undefined) {
   if (v == null) return NA;
   const a = Math.abs(v);
   const f = (x: number, u: string) => `${(Math.round(x * 10) / 10).toLocaleString('vi-VN')} ${u}`;
@@ -245,7 +245,7 @@ const TONES: Record<string, { c: string; bg: string }> = {
   rose: { c: '#e11d48', bg: '#fff1f2' },
 };
 
-function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean }) {
+export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean }) {
   const { c, bg } = TONES[tone];
   const d = cur != null && prev != null ? deltaPct(cur, prev) : null;
   return (

@@ -153,7 +153,7 @@ async function compute(q: ChannelQuery) {
   // Doanh thu đơn của sàn (mọi nguồn: quảng cáo lẫn tự nhiên) để đối chiếu
   const shopAll = [
     { channel: 'TikTok', orders: (c.ttOrd.daily as any[]).reduce((x, d) => x + (d.valid || 0), 0), revenue: pick(c.ttOrd.kpis, 'Tổng tiền khách trả'), source: 'TikTok Orders, đơn không hủy' },
-    { channel: 'Shopee', orders: c.spOrd && 'count' in c.spOrd ? c.spOrd.count.orders : 0, revenue: T(c.spOrd)['tổng số tiền người mua thanh toán'] || 0, source: 'Shopee_Orders, người mua thanh toán' },
+    { channel: 'Shopee', orders: c.spOrd && 'count' in c.spOrd ? c.spOrd.count.orders : 0, revenue: T(c.spOrd)['tổng giá trị đơn hàng (vnd)'] || 0, source: 'Shopee_Orders, người mua thanh toán' },
   ];
 
   // Theo ngày

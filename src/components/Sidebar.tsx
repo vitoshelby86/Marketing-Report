@@ -59,6 +59,17 @@ export default function Sidebar() {
     { id: 'overview', label: 'Tổng quan', icon: 'overview', href: '/tong-quan' },
     { id: 'sales', label: 'Bán hàng', icon: 'sales', href: '/don-hang' },
     {
+      id: 'shopee',
+      label: 'Shopee',
+      icon: 'sales',
+      items: [
+        ['/shopee/tong-quan', 'Tổng quan'],
+        ['/shopee/don-hang', 'Đơn hàng'],
+        ['/shopee/tai-chinh', 'Tài chính'],
+        ['/shopee/quang-cao', 'Quảng cáo'],
+      ],
+    },
+    {
       id: 'organic',
       label: 'Organic',
       icon: 'organic',

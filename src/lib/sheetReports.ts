@@ -369,7 +369,8 @@ export const SOURCE_SPECS: Record<string, SourceSpec> = {
   },
 };
 
-const normKey = (k: string) => k.replace(/\s+/g, ' ').trim().toLowerCase();
+// NFC: tiêu đề từ file Shopee có thể dùng dấu tách rời (ợ = o + dấu), không khớp tên cột viết sẵn nếu không chuẩn hoá
+const normKey = (k: string) => k.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 
 function resolver(sample: Row | undefined) {
   const keys = sample ? Object.keys(sample) : [];
@@ -558,6 +559,8 @@ export async function buildSourceReport(q: { src: string; from?: string; to?: st
     prevRange,
     tracked: metricsOut.map((m) => m.label),
     kpiLabels: metricsOut.filter((m) => m.kpi).map((m) => m.label),
+    /** Mọi chỉ số của tab (kể cả bằng 0), kèm số kỳ so sánh; dùng cho bảng chi tiết đầy đủ. */
+    allMetrics: metricsOut,
     kpis,
     groups,
     hiddenZero,
