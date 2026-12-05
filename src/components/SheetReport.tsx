@@ -14,7 +14,7 @@ type Metric = { label: string; value: number; prev?: number | null; fmt: Fmt; no
 function Delta({ m }: { m: Metric }) {
   const d = m.prev == null ? null : deltaPct(m.value, m.prev);
   if (d == null) return <span className="muted">—</span>;
-  return <small className={'delta ' + deltaClass(m.label, d)}>{d > 0 ? '↑' : d < 0 ? '↓' : ''} {pct(Math.abs(d))}</small>;
+  return <small className={'delta ' + deltaClass(m.label, d)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</small>;
 }
 
 const ICON: Record<Fmt, string> = { vnd: '₫', int: '#', pct: '%', dec: '×', sec: '◔', hours: '◔' };

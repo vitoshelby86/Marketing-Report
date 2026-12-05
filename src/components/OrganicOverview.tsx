@@ -60,7 +60,7 @@ export function OrganicOverviewPage() {
       <State loading={loading} error={error} />
       {data && (
         <div className="ov op">
-          <ChannelPicker p={p} />
+          <ChannelPicker p={p} hide={['Shopee']} />
           {!rows.length && <div className="state warn">Chọn ít nhất một kênh để so sánh.</div>}
           {rows.length > 0 && (
             <>

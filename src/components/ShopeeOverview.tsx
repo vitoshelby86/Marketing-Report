@@ -21,12 +21,12 @@ function Growth({ label, fmt, cur, prev }: { label: string; fmt: Fmt; cur: numbe
   if (fmt === 'pct') {
     const d = cur - prev;
     if (!d) return <span className="delta flat">0</span>;
-    return <span className={'delta ' + deltaClass(label, d)}>{d > 0 ? '↑' : '↓'} {dec(Math.abs(d), 1)} điểm %</span>;
+    return <span className={'delta ' + deltaClass(label, d)}>{d > 0 ? '▲' : '▼'} {dec(Math.abs(d), 1)} điểm %</span>;
   }
   const d = deltaPct(cur, prev);
   if (d == null) return <span className="muted">{cur ? 'mới' : NA}</span>;
   if (!d) return <span className="delta flat">0%</span>;
-  return <span className={'delta ' + deltaClass(label, d)}>{d > 0 ? '↑' : '↓'} {pct(Math.abs(d), 1)}</span>;
+  return <span className={'delta ' + deltaClass(label, d)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</span>;
 }
 
 const TREND_METRICS: { key: string; label: string; fmt: Fmt }[] = [
@@ -93,13 +93,13 @@ export function ShopeeOverviewPage() {
       {data && (
         <div className="ov sp">
 
-          <div className="ov-kpis sp-kpis">
+          <div className="ov-kpis mn" style={{ ['--kc' as any]: 6 }}>
             <OvKpi tone="purple" icon="#" label="Số đơn hàng" value={fv('int', kpi('orders').cur)} cur={kpi('orders').cur} prev={kpi('orders').prev} spark={null} sk="total" />
-            <OvKpi tone="purple" icon="₫" label="Doanh số (người mua thanh toán)" value={fv('vnd', kpi('revenue').cur)} cur={kpi('revenue').cur} prev={kpi('revenue').prev} spark={null} sk="total" />
+            <OvKpi tone="purple" icon="₫" label="Doanh số" value={fv('vnd', kpi('revenue').cur)} cur={kpi('revenue').cur} prev={kpi('revenue').prev} spark={null} sk="total" />
             <OvKpi tone="purple" icon="↗" label="Chi phí quảng cáo" value={fv('vnd', kpi('spend').cur)} cur={kpi('spend').cur} prev={kpi('spend').prev} spark={null} sk="total" lower />
             <OvKpi tone="purple" icon="✓" label="Quyết toán về ví" value={fv('vnd', kpi('settle').cur)} cur={kpi('settle').cur} prev={kpi('settle').prev} spark={null} sk="total" />
             {extraKpis.map((r: any) => (
-              <OvKpi key={r.label} tone="blue" icon="◎" label={r.label} value={fv(r.fmt, r.cur)} cur={r.cur} prev={r.prev} spark={null} sk="total" lower={/hủy|hoàn|chi phí \/|acos/i.test(r.label)} />
+              <OvKpi key={r.label} tone="blue" icon="◎" label={String(r.label).replace(/\s*\(.*\)\s*$/, '')} value={fv(r.fmt, r.cur)} cur={r.cur} prev={r.prev} spark={null} sk="total" lower={/hủy|hoàn|chi phí \/|acos/i.test(r.label)} />
             ))}
           </div>
 
@@ -188,7 +188,7 @@ export function ShopeeOverviewPage() {
             {prodDim && (
               <Card title="Top 5 sản phẩm" className="ov-card sp-gcard">
                 <table className="sp-top">
-                  <thead><tr><th>#</th><th>Sản phẩm</th>{prodDim.cols.slice(0, 2).map((c: any) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+                  <thead><tr><th>#</th><th>Sản phẩm</th>{prodDim.cols.slice(0, 2).map((c: any) => <th key={c.key}>{String(c.label).replace(/\s*\(.*\)\s*$/, '').replace('Số lượng sản phẩm', 'Số lượng')}</th>)}</tr></thead>
                   <tbody>
                     {prodDim.rows.slice(0, 5).map((r: any, i: number) => (
                       <tr key={r.label}>

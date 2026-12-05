@@ -384,7 +384,7 @@ function KpiCards({ items, daily }: { items: KpiDef[]; daily?: any[] }) {
             <div className="kpi-val">{k.value}</div>
             {d != null && (
               <div className={'delta ' + deltaClass(k.label, d, k.lowerBetter)}>
-                {d > 0 ? '↑' : d < 0 ? '↓' : ''} {pct(Math.abs(d))}
+                {d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}
                 <small className="prev">{k.prevValue ? `Kỳ trước: ${k.prevValue}` : 'so với kỳ trước'}</small>
               </div>
             )}
@@ -422,6 +422,14 @@ export function Card({ title, sub, children, right, className = '' }: { title: s
 /* ---------------- Biểu đồ ---------------- */
 const tip = { contentStyle: { borderRadius: 8, border: '1px solid #e6e8ee', fontSize: 12 } };
 
+/** Số trên trục biểu đồ: từ 1 triệu trở lên rút gọn (818,5 tr), nhỏ hơn giữ nguyên. */
+function axisNum(v: number, fmt: (v: number) => string) {
+  const a = Math.abs(v);
+  const r = (x: number, u: string) => `${(Math.round(x * 10) / 10).toLocaleString('vi-VN')} ${u}`;
+  if (a >= 1e9) return r(v / 1e9, 'tỷ');
+  if (a >= 1e6) return r(v / 1e6, 'tr');
+  return fmt(v);
+}
 export const PREV_SUFFIX = ' · kỳ trước';
 
 /** Đường theo ngày. Dữ liệu có khoá `<tên> · kỳ trước` thì vẽ thêm đường nét đứt cùng màu cho kỳ so sánh. */
@@ -431,8 +439,8 @@ export function TimeLines({ data, keys, prefix, fmt = money, height = 280 }: { d
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef0f4" vertical={false} />
-        <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} />
-        <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={typeof window !== 'undefined' && window.innerWidth < 600 ? 70 : 92} />
+        <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={(v) => axisNum(Number(v), fmt)} tick={{ fontSize: 11 }} width={58} axisLine={false} tickLine={false} />
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         {keys.map((k, i) => <Line key={k} type="monotone" dataKey={`${prefix}${k}`} name={k} stroke={seriesColor(k, PALETTE[i % PALETTE.length])} strokeWidth={2} dot={false} isAnimationActive={false} />)}
@@ -471,7 +479,7 @@ export function Bars({ data, x, bars, fmt = money, height = 260, rotate }: { dat
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: rotate ? 40 : 0 }}>
         <CartesianGrid stroke="#eef0f4" vertical={false} />
-        <XAxis dataKey={x} tick={{ fontSize: 11 }} tickFormatter={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dmy(String(v)) : String(v))} interval={data.length > 12 ? 'preserveStartEnd' : 0} minTickGap={data.length > 12 ? 24 : 0} angle={rotate ? -30 : 0} textAnchor={rotate ? 'end' : 'middle'} height={rotate ? 60 : 30} />
+        <XAxis dataKey={x} axisLine={false} tickLine={false} tick={{ fontSize: 11 }} tickFormatter={(v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? dmy(String(v)) : String(v))} interval={data.length > 12 ? 'preserveStartEnd' : 0} minTickGap={data.length > 12 ? 24 : 0} angle={rotate ? -30 : 0} textAnchor={rotate ? 'end' : 'middle'} height={rotate ? 60 : 30} />
         <YAxis tickFormatter={fmt} tick={{ fontSize: 11 }} width={92} />
         <Tooltip {...tip} formatter={(v: any) => fmt(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -486,7 +494,7 @@ export function SpendRevenueDaily({ daily }: { daily: any[] }) {
     <ResponsiveContainer width="100%" height={280}>
       <ComposedChart data={daily} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef0f4" vertical={false} />
-        <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} />
+        <XAxis dataKey="date" tickFormatter={dmy} tick={{ fontSize: 11 }} minTickGap={24} axisLine={false} tickLine={false} />
         <YAxis yAxisId="l" tickFormatter={money} tick={{ fontSize: 11 }} width={92} />
         <YAxis yAxisId="r" orientation="right" tickFormatter={(v) => v.toFixed(1)} tick={{ fontSize: 11 }} width={36} />
         <Tooltip {...tip} labelFormatter={(l) => dmyFull(String(l))} formatter={(v: any, n: any) => (n === 'ROI' ? Number(v).toFixed(2) : money(Number(v)))} />

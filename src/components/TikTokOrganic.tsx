@@ -3,6 +3,7 @@ import { Bars, Card, DataTable, Donut, PageShell, State, useFetch } from './kit'
 import { MnKpiGrid } from './Channels';
 import { int, money, pct } from './format';
 
+const vnd = (v: number) => `${money(v)}₫`;
 const fmtDate = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 const fmtMonth = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : m);
 
@@ -14,7 +15,7 @@ export function TikTokOrganicPage() {
 
   const kpis = t
     ? [
-        { label: 'GMV từ video', icon: '₫', value: money(t.gmv), hero: true, sub: `${int(t.orders)} đơn SKU · ${int(t.items)} món` },
+        { label: 'GMV từ video', icon: '₫', value: vnd(t.gmv), hero: true, sub: `${int(t.orders)} đơn SKU · ${int(t.items)} món` },
         { label: 'Lượt xem video', icon: '↗', value: int(t.views), sub: `${int(t.videos)} video · TB ${int(t.views_per_video)} lượt/video` },
         { label: 'Video ra đơn', icon: '#', value: `${int(t.videos_with_orders)}/${int(t.videos)}`, sub: `${pct(100 - t.zero_order_share)} video có đơn` },
         { label: 'GPM (GMV / 1.000 lượt xem)', icon: '₫', value: int(t.gpm) },
@@ -24,7 +25,7 @@ export function TikTokOrganicPage() {
         t.product_clicks > 0 && { label: 'Đơn / lượt nhấp sản phẩm', icon: '%', value: pct(t.order_per_click, 2) },
         t.new_followers > 0 && { label: 'Người theo dõi mới', icon: '☺', value: int(t.new_followers), sub: `${pct(t.follower_rate, 3)} trên lượt xem` },
         t.clicks_to_live > 0 && { label: 'Nhấp từ video sang LIVE', icon: '↗', value: int(t.clicks_to_live) },
-        t.gmv > 0 && { label: 'GMV gián tiếp', icon: '₫', value: money(t.gmv_indirect), sub: `${pct(t.indirect_share)} tổng GMV video` },
+        t.gmv > 0 && { label: 'GMV gián tiếp', icon: '₫', value: vnd(t.gmv_indirect), sub: `${pct(t.indirect_share)} tổng GMV video` },
         data.avgRates.completion_rate > 0 && { label: 'Tỷ lệ xem hết (TB theo lượt xem)', icon: '◔', value: pct(data.avgRates.completion_rate, 2) },
       ].filter(Boolean) as any[]
     : [];

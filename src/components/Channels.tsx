@@ -32,7 +32,7 @@ function withDelta(fmt: (v: number | null) => string, key: string, label: string
     if (d == null) return fmt(v);
     return (
       <>
-        {fmt(v)} <small className={'delta ' + deltaClass(label, d)}>{d > 0 ? '↑' : '↓'}{pct(Math.abs(d), 0)}</small>
+        {fmt(v)} <small className={'delta ' + deltaClass(label, d)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</small>
       </>
     );
   };
@@ -232,11 +232,14 @@ const TONES: Record<string, { c: string; bg: string }> = {
 export function OvKpi({ tone, icon, label, value, cur, prev, spark, sk, lower, sub }: { tone: string; icon: string; label: string; value: string; cur: number | null; prev: number | null; spark: OvPoint[] | null; sk: keyof OvPoint; lower?: boolean; sub?: React.ReactNode }) {
   const { c, bg } = TONES[tone];
   const d = cur != null && prev != null ? deltaPct(cur, prev) : null;
+  // Tiền lớn hiển thị rút gọn (818,5 tr) cho gọn thẻ; số đầy đủ hiện khi rê chuột
+  const money = typeof value === 'string' && /^-?[\d.]+₫$/.test(value) ? Number(value.replace(/[.₫]/g, '')) : null;
+  const shortVal = money != null && Math.abs(money) >= 1e6 ? short(money) : value;
   return (
     <div className="ov-kpi" style={{ background: `linear-gradient(180deg, ${bg}, #fff)`, borderColor: c + '33', ['--tone' as any]: c }}>
       <div className="ov-kpi-top"><i style={{ background: c + '1f', color: c }}>{icon === '₫' ? '₫' : icon}</i><span>{label}</span></div>
       <div className="ov-kpi-val">
-        <b>{value}</b>
+        <b title={shortVal !== value ? value : undefined}>{shortVal}</b>
         {d != null && <small className={'delta ' + deltaClass(label, d, lower)}>{d > 0 ? '▲' : d < 0 ? '▼' : ''} {pct(Math.abs(d), 1)}</small>}
       </div>
       {sub && <div className="ov-kpi-sub">{sub}</div>}
@@ -478,12 +481,12 @@ function usePicked(data: any, listKey = 'mix') {
   return { all, filled, sel, toggle, keep: (rows: any[]): any[] => rows.filter((x) => sel.includes(x.channel)) };
 }
 
-function ChannelPicker({ p }: { p: ReturnType<typeof usePicked> }) {
+function ChannelPicker({ p, hide }: { p: ReturnType<typeof usePicked>; hide?: string[] }) {
   if (!p.all.length) return null;
   return (
     <div className="channel-bar" role="group" aria-label="Chọn kênh để so sánh">
       <span className="pick-label">So sánh:</span>
-      {p.all.map((ch) => {
+      {p.all.filter((ch) => !hide?.includes(ch)).map((ch) => {
         const on = p.sel.includes(ch);
         const color = CHANNELS.find((c) => c.label === ch)?.color || '#64748b';
         return (

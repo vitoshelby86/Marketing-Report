@@ -66,7 +66,7 @@ export const lowerBetter = (label: string) => toneOf(label) === 'down';
 /** Lớp màu cho mũi tên tăng giảm: up (xanh), down (đỏ), flat (trung tính). */
 export function deltaClass(label: string, d: number, lowerIsBetter?: boolean): 'up' | 'down' | 'flat' {
   const tone = toneOf(label);
-  if (tone === 'neutral' || d === 0) return 'flat';
+  if (tone === 'neutral' || Math.abs(d) < 0.05) return 'flat';
   const down = lowerIsBetter ?? tone === 'down';
   return (down ? d < 0 : d > 0) ? 'up' : 'down';
 }
